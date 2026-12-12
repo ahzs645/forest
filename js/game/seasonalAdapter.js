@@ -251,7 +251,11 @@ export async function promptSeasonalCard(ui, contentData = {}, options = [], gam
     } else if (contentData.cardLabel) {
       ui.write(contentData.cardLabel, 'term-dim');
     }
-    if (title) ui.writeHeader(title);
+    if (title && contentData.mission && !showDetail && !shortcut && !contentData.notice) {
+      ui.write(title, 'term-header term-anchor');
+    } else if (title) {
+      ui.writeHeader(title);
+    }
     // A card scheduled by an earlier choice says which one, right under its
     // title rather than behind More context.
     if (contentData.provenance) ui.write(contentData.provenance, 'term-provenance');
@@ -305,7 +309,7 @@ export async function promptSummaryCard(ui, contentData = {}, options = [], game
       renderMetricStrip(ui, gameState);
       ui.write('');
     }
-    ui.writeHeader(contentData.heading || 'Year End Review');
+    ui.write(contentData.heading || 'Year End Review', 'term-header term-anchor');
     if (contentData.tier) {
       ui.write(`ENDING: ${String(contentData.tier).toUpperCase()}${contentData.score != null ? ` · SCORE ${contentData.score}/100` : ''}`);
     }
@@ -374,7 +378,7 @@ export async function promptSummaryCard(ui, contentData = {}, options = [], game
 // live deployments.)
 export function setExpeditionChromeHidden(hidden) {
   if (typeof document === 'undefined') return;
-  for (const id of ['status-bar', 'stat-cards']) {
+  for (const id of ['status-bar', 'stat-cards', 'modern-stats-row', 'metrics-sidebar']) {
     const el = document.getElementById(id);
     if (el) el.style.display = hidden ? 'none' : '';
   }
@@ -404,6 +408,7 @@ async function runSeasonalGameInner(ui, options = {}) {
   const seed = options.seed ?? Math.floor(Math.random() * 0x100000000);
   let exitRequested = false;
   const controller = new TuiGameController({
+    onSave: options.onSave,
     rng: makeRng(seed),
     ...(options.saveKey ? { saveKey: options.saveKey } : {}),
     onExit: () => { exitRequested = true; },

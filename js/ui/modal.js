@@ -277,7 +277,10 @@ export const ModalMixin = {
   },
 
   _focusModal() {
-    const target = this._modalFocusableElements()[0] || this.modal?.querySelector('[role="dialog"]');
+    if (this.modalBody) {
+      this.modalBody.tabIndex = this.modalBody.scrollHeight > this.modalBody.clientHeight ? 0 : -1;
+    }
+    const target = this._modalFocusableElements().find((el) => el !== this.modalBody) || this.modal?.querySelector('[role="dialog"]');
     if (target) {
       if (!target.hasAttribute('tabindex') && target.matches('[role="dialog"]')) target.tabIndex = -1;
       target.focus();
@@ -317,14 +320,15 @@ export const ModalMixin = {
           <p><strong>BC FORESTRY TRAIL</strong></p>
           <p>Three ways to run a district:</p>
           <p><strong>Campaign</strong> — one year, four seasons, four hats. Each season briefs, deploys, and reviews; five meters carry the whole year.</p>
-          <p><strong>Expedition</strong> — a single deployment: recon traverse, silviculture program, planning file, or permitting push.</p>
+          <p><strong>Expedition</strong> — choose a recon traverse, silviculture program, planning file, permitting push or a year as General Manager.</p>
           <p><strong>Seasonal Strategy</strong> — the year as cards. Four seasons of calls, no boots on the ground.</p>
           <br>
           <p><strong>The day:</strong></p>
           <p>A day is one substantive action — the leg you drive, the survey you run, the file you push — plus whatever finds you. Reading your own maps and notes is free.</p>
-          <p>When a situation lands, deal with it or set it aside. Setting it aside keeps the day for the work, but the file notices: scrutiny climbs, and the debrief prices everything the file carries.</p>
+          <p>When a situation lands, deal with it or set it aside. Read the cost on the card. A brief reply leaves time to work. Some problems cost a day even when you set them aside.</p>
           <br>
           <p><strong>Controls:</strong></p>
+          <p>Tap a choice to act. Use Status for the full objective and supplies. Tap Hide in Trail View for more reading room.</p>
           <p>[1-9] - Pick an option ([0] for a tenth)</p>
           <p>[↑]/[↓] or [J]/[K] - Move through options, [ENTER] confirms</p>
           <p>[S] - Status panel &nbsp; [G] - Glossary &nbsp; [L] - Journey log</p>
@@ -333,7 +337,8 @@ export const ModalMixin = {
           <p>[R] or [ESC] - Leave the run / close panels</p>
           <br>
           <p><strong>Saving:</strong></p>
-          <p>Every mode saves as you play. Leaving a run keeps it on file; pick it back up from LOAD DATA at the district office.</p>
+          <p>Campaign saves each morning. Expedition saves at shift and decision checkpoints. Seasonal Strategy saves at the start of each season. Open LOAD DATA in this browser to resume.</p>
+          <p>Use Restart or Escape to see the last save before leaving. If autosave fails, keep this tab open.</p>
         `;
       },
       actions: [

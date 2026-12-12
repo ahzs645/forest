@@ -189,3 +189,73 @@ test('Modern on a phone stacks every decision card instead of hiding them sidewa
   const logHeight = await page.locator('#terminal').evaluate((el) => el.clientHeight);
   expect(logHeight).toBeGreaterThanOrEqual(90);
 });
+
+test('spring day one resumes the same seeded shift, crew and stance on a short screen', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await installDeterministicSeed(page, 4242);
+  await page.goto('/');
+  await page.click('#campaign-btn');
+  const options = page.locator('#choices button');
+  await options.first().click();
+  await options.filter({ hasText: 'Journeyman' }).click();
+  await page.fill('#text-input', 'Cedar');
+  await page.click('#submit-btn');
+  await options.filter({ hasText: 'Run it careful' }).click();
+  await expect(options.filter({ hasText: 'Move out' })).toBeVisible();
+  const readSave = () => page.evaluate(() => JSON.parse(localStorage.getItem('bcft.campaign.v1')));
+  const first = await readSave();
+  expect(first.stanceIndex).toBe(0);
+  expect(first.activeJourney.daySeed.day).toBe(1);
+  await options.filter({ hasText: 'Move out' }).click();
+  const plant = options.filter({ hasText: "Plant (this year's blocks)" }).first();
+  await expect(plant).toBeVisible();
+  await expect(page.locator('.trail-picture')).toBeHidden();
+  await expect(page.locator('.strip-meter-text')).toContainText('Planting');
+  await expect(page.locator('#terminal .term-anchor').last()).toBeInViewport();
+  const shift = () => page.evaluate(() => {
+    const { companyName, day, resources, daySeed } = window.__forestGame.journey;
+    return { companyName, day, resources, daySeed, choices: document.querySelector('#choices').innerText };
+  });
+  const before = await shift();
+  expect(before.companyName).toBe('Cedar');
+  expect(before.daySeed).toEqual(first.activeJourney.daySeed);
+  await page.click('#restart-btn');
+  await page.getByText('Save & return to district office').click();
+  await page.click('#load-game-btn');
+  await page.locator('#modal-actions').getByText('Resume Campaign', { exact: true }).click();
+  await options.filter({ hasText: 'Resume the year' }).click();
+  await expect(plant).toBeVisible();
+  expect(await shift()).toEqual(before);
+  expect((await readSave()).yearMetrics).toEqual(first.yearMetrics);
+  await plant.click();
+  await options.filter({ hasText: 'Continue' }).first().click();
+  await expect.poll(async () => (await readSave()).activeJourney.daySeed.day).toBe(2);
+  await expect(page.locator('#terminal .term-anchor').last()).toBeInViewport();
+  expect(await page.evaluate(() => localStorage.getItem('bcft.activeRun.v1'))).toBeNull();
+});
+
+test('a failed checkpoint warns on exit and a later successful write clears the warning', async ({ page }) => {
+  await page.addInitScript(() => {
+    const save = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'bcft.activeRun.v1') throw new DOMException('Full', 'QuotaExceededError');
+      save.call(this, key, value);
+    };
+    window.restoreStorage = () => { Storage.prototype.setItem = save; };
+  });
+  await startRecce(page);
+  await expect(page.locator('#save-warning')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#modal-body')).toContainText('No checkpoint for this run yet');
+  await expect(page.locator('#modal-actions')).toContainText('Leave without saving');
+  await expect(page.locator('#modal-actions')).not.toContainText('Save & return');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    window.restoreStorage();
+    window.__forestGame.checkpoint();
+  });
+  await expect(page.locator('#save-warning')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#modal-body')).toContainText('Last save — day 1');
+  await expect(page.locator('#modal-actions')).toContainText('Save & return');
+});

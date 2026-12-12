@@ -18,11 +18,14 @@ function setup() {
   return journey;
 }
 
-async function runShift(journey, inspectMenu = () => {}) {
+async function runShift(journey, inspectMenu = () => {}, inspectResult = () => {}) {
   journey.weather = { id: 'clear', name: 'Clear' };
   const messages = [];
   const noop = () => {};
-  const write = (message) => messages.push(String(message));
+  const write = (message) => {
+    messages.push(String(message));
+    inspectResult(String(message));
+  };
   const ui = {
     clear: noop, write, writeHeader: write, writePositive: write, writeWarning: write,
     writeDanger: write, writeBox: write, writeDivider: noop, updateAllStatus: noop,
@@ -50,8 +53,9 @@ test('field follow-up inspects one missing item per shift and records the actual
   const block = journey.blocks[0];
   const startDay = journey.day;
   const distance = journey.distanceTraveled;
-  const first = await runShift(journey, (options) => {
-    if (options.some((o) => o.presentation === 'continue')) assert.equal(journey.resources.fuel, 84);
+  // Check the visit before the end-of-shift camp fuel is also charged.
+  const first = await runShift(journey, undefined, (line) => {
+    if (line.includes('Fuel used: 16 L')) assert.equal(journey.resources.fuel, 84);
   });
   const intel = journey.reconIntel.byBlock[block.id];
   assert.equal(intel.accessGroundTruthed, true);
@@ -67,9 +71,10 @@ test('field follow-up inspects one missing item per shift and records the actual
   assert.equal(journey.distanceTraveled, distance, 'a return visit is not forward traverse progress');
 
   const fuelBeforeSecondVisit = journey.resources.fuel;
-  await runShift(journey, (options) => {
-    if (options.some((o) => o.presentation === 'continue')) assert.equal(journey.resources.fuel, fuelBeforeSecondVisit - 16);
+  const second = await runShift(journey, undefined, (line) => {
+    if (line.includes('Fuel used: 16 L')) assert.equal(journey.resources.fuel, fuelBeforeSecondVisit - 16);
   });
+  assert.ok(second.some((line) => line.includes('Fuel used: 16 L')));
   assert.equal(intel.valuesSwept, true);
   assert.equal(intel.assessmentComplete, true);
   assert.equal(journey.blocksAssessed, 1);

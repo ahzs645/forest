@@ -20,6 +20,7 @@ import { applyEventEffects } from '../events/resolution.js';
 import { situationWeight } from '../journey/daySituation.js';
 import { FIELD_EVENTS } from '../data/fieldEvents.js';
 import { DESK_EVENTS } from '../data/deskEvents.js';
+import { reconcileWinterProgram } from '../journey/permitPipeline.js';
 import { ensureDaySeed } from '../events/dayRng.js';
 import {
   carryShortcutsIntoJourney,
@@ -352,8 +353,9 @@ export function carryFollowUpsIntoJourney(campaign, journey) {
   return pending.map((entry) => `Still coming back from last season: “${entry.title}”. It lands early this season.`);
 }
 
-function saveCampaign(state) {
-  saveCampaignState(state);
+function saveCampaign(game, campaign) {
+  const saved = saveCampaignState(serializeCampaign(campaign));
+  game.reportSave?.(saved, describeCampaignProgress(campaign));
 }
 
 /** The saved year, or null — also when the save fails its schema check. */
@@ -409,7 +411,8 @@ function getObjectiveCompletion(journey) {
       // extension left: permits held for a replacement plan are not delivered.
       const permits = journey.permits || {};
       const target = permits.programTarget || permits.target;
-      return target ? clamp((permits.approved || 0) / target, 0, 1) : 0;
+      const issued = Math.min(permits.approved || 0, permits.target ?? target);
+      return target ? clamp(issued / target, 0, 1) : 0;
     }
     default:
       return 0;
@@ -436,11 +439,12 @@ function getObjectiveDetail(journey) {
     case 'desk': {
       const permits = journey.permits || {};
       // An FSP extension shrinks the queue, not the program: say both.
+      const issued = Math.min(permits.approved || 0, permits.target || 0);
       if (permits.heldForFsp) {
-        return `${permits.approved || 0} of ${permits.programTarget || permits.target || 0} permits approved; `
+        return `${issued} of ${permits.programTarget || permits.target || 0} permits approved; `
           + `${permits.heldForFsp} cutting permits held for a replacement FSP`;
       }
-      return `${permits.approved || 0}/${permits.target || 0} permits approved`;
+      return `${issued}/${permits.target || 0} permits approved`;
     }
     default:
       return `${Math.round(getObjectiveCompletion(journey) * 100)}% complete`;
@@ -792,6 +796,7 @@ async function runCampaignInner(game) {
     ]);
     if (resume.value === 'resume') {
       campaign = saved;
+      game.reportSave?.(true, describeCampaignProgress(campaign));
       campaign.rng = makeRng(campaign.rngState ?? campaign.seed);
     } else {
       clearCampaign();
@@ -801,6 +806,7 @@ async function runCampaignInner(game) {
   if (!campaign) {
     campaign = await setupCampaign(ui);
     if (!campaign) return;
+    saveCampaign(game, campaign);
   }
 
   while (campaign.seasonIndex < CAMPAIGN_SEASONS.length) {
@@ -812,7 +818,7 @@ async function runCampaignInner(game) {
     campaign.activeJourney = null;
     campaign.stanceIndex = null;
     campaign.rngState = campaign.rng.state();
-    saveCampaign(serializeCampaign(campaign));
+    saveCampaign(game, campaign);
   }
 
   // One service-record entry per year (docs/unified_campaign.md), filed before
@@ -822,7 +828,7 @@ async function runCampaignInner(game) {
     campaign.grade = gradeCampaignYear(campaign.yearMetrics, countDelivered(campaign));
     recordCampaignYear(campaign);
     campaign.recorded = true;
-    saveCampaign(serializeCampaign(campaign));
+    saveCampaign(game, campaign);
   }
 
   const result = await showYearEnd(ui, campaign);
@@ -915,6 +921,13 @@ async function setupCampaign(ui) {
   };
 }
 
+function checkpointMorning(game, campaign, journey) {
+  ensureDaySeed(journey);
+  campaign.activeJourney = journey;
+  campaign.rngState = campaign.rng.state();
+  saveCampaign(game, campaign);
+}
+
 function serializeCampaign(campaign) {
   const { rng: _rng, ...rest } = campaign;
   return rest;
@@ -928,6 +941,9 @@ async function runCampaignSeason(game, campaign, season) {
   let stance;
   if (campaign.stanceIndex != null && campaign.activeJourney) {
     stance = BRIEFING_STANCES[campaign.stanceIndex];
+    if (season.id === 'winter' && campaign.activeJourney.permits) {
+      reconcileWinterProgram(campaign.activeJourney);
+    }
   } else {
     // The season turns over on screen: last season's name scrambles and
     // resolves into the new one before the briefing card.
@@ -1013,6 +1029,8 @@ async function runCampaignSeason(game, campaign, season) {
     carryLines.push(...carryFollowUpsIntoJourney(campaign, journey));
     carrySeenEventsIntoJourney(campaign, journey);
     journey.campaignStartStanding = readStandingSnapshot(journey);
+    // The exit action is available on Move out, before the first shift.
+    checkpointMorning(game, campaign, journey);
 
     ui.clear();
     ui.writeHeader(`DEPLOYMENT: ${season.title.toUpperCase()}`);
@@ -1066,16 +1084,13 @@ async function runCampaignSeason(game, campaign, season) {
       if (!endResult) {
         // Roll the next day's dice before the save, as the expedition loop
         // does, so resuming replays the day rather than re-rolling it.
-        ensureDaySeed(journey);
-        campaign.activeJourney = journey;
-        campaign.rngState = campaign.rng.state();
-        saveCampaign(serializeCampaign(campaign));
+        checkpointMorning(game, campaign, journey);
       }
     } catch (error) {
       console.error('Campaign deployment error:', error);
       ui.write('');
       ui.writeDanger(`Something broke in the field office: ${error.message}`);
-      ui.write('The campaign is saved to the start of this day.', 'term-dim');
+      ui.write(game.saveMessage || 'Check Load Data for the last saved morning.', 'term-dim');
       await ui.promptChoice('', [{ label: 'Reload & Resume', value: 'reload' }]);
       window.location.reload();
       return false;
@@ -1084,6 +1099,7 @@ async function runCampaignSeason(game, campaign, season) {
 
   // ── 3. Season review ────────────────────────────────────────────────────
   ui.campaignBanner = null;
+  ui.trailView?.stop();
   setExpeditionChromeHidden(true);
   // The year's last deployment settles any determination still owed, so the
   // review counts it; earlier seasons carry theirs into the next deployment.
@@ -1183,10 +1199,12 @@ async function runCampaignSeason(game, campaign, season) {
   ui.clear();
   renderMetricStrip(ui, gsSeason);
   ui.write('');
-  ui.writeHeader(`${season.label.toUpperCase()} REVIEW`);
+  ui.write(`${season.label.toUpperCase()} REVIEW`, 'term-header term-anchor');
   // The recon end check is shared with standalone expeditions, whose win line
   // reads "Expedition completed!" — not something a campaign season says.
-  const endReason = endResult.reason === 'Expedition completed!' ? '' : (endResult.reason || '');
+  const endReason = journey.permits?.heldForFsp && endResult.victory
+    ? 'The eligible queue is complete. The year still counts the held files.'
+    : endResult.reason === 'Expedition completed!' ? '' : (endResult.reason || '');
   ui.write([
     `${season.title} ${endResult.victory ? 'delivered' : 'fell short'}: ${objectiveDetail}.`,
     endReason,

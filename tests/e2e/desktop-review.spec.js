@@ -37,7 +37,7 @@ async function startRecce(page) {
 // flow lands on the outcome the same way block work does.
 async function answerRoutePromptIfShown(page) {
   const choices = page.locator('#choices');
-  await expect(choices).toContainText(/Stay Mainline|Continue/);
+  await expect(choices).toContainText(/Stay Mainline|Begin Shift/);
   if ((await choices.innerText()).includes('Stay Mainline')) {
     await page.keyboard.press('Enter');
   }
@@ -92,8 +92,7 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 1440, height: 900
       await choices.first().focus();
       await page.keyboard.press('Enter');
       await answerRoutePromptIfShown(page);
-      await expect(page.locator('#choices')).toContainText('Continue');
-      await page.keyboard.press('Enter');
+      await expect(page.locator('#terminal')).toContainText('TRAVEL RESULTS');
       await expect(page.locator('#choices')).toContainText('Begin Shift 2');
       await page.keyboard.press('Enter');
       await expect(page.locator('#choices button').first()).toBeVisible();
@@ -129,7 +128,7 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 1440, height: 900
       await expect(page.locator('#choices button').first()).toBeFocused();
       await page.keyboard.press('Enter');
       await answerRoutePromptIfShown(page);
-      await expect(page.locator('#choices')).toContainText('Continue');
+      await expect(page.locator('#choices')).toContainText('Begin Shift 2');
     });
 
     test('campaign entry and seasonal strategy entry work at this desktop size', async ({ page }, testInfo) => {

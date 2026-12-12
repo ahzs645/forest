@@ -28,7 +28,7 @@ import { applyEffects } from "../js/engine/effects.js";
 import { describeSeasonalShortcutWatch, drawCalendarReminder } from "../js/engine/content.js";
 import { riskBandOdds, riskBandPercents } from "../js/risk.js";
 import { ILLEGAL_ACTS } from "../js/data/illegalActs.js";
-import { SEASONAL_SAVE_KEY, validateSeasonalSave } from "../js/game/saveLoad.js";
+import { SEASONAL_SAVE_KEY, validateSeasonalSave, writeCheckpoint } from "../js/game/saveLoad.js";
 import { detectArt } from "./art.js";
 import {
   getRoleDisplayName,
@@ -898,6 +898,7 @@ export class TuiGameController {
     // year becomes reproducible. createSessionRng accepts an rng, a numeric
     // seed, or nothing.
     this.rng = createSessionRng(options.rng ?? options.seed);
+    this.onSave = options.onSave;
     this.storage = resolveStorage(options.storage);
     this.saveKey = options.saveKey ?? DEFAULT_SAVE_KEY;
     // If a previous seasonal run is parked in storage, open on a resume prompt
@@ -951,6 +952,7 @@ export class TuiGameController {
         // persistSeasonalSave), so it must not promise one.
         body: this.gs.gameMode === "crisis-command"
           ? "Crisis Command isn't saved — returning to the main menu ends this incident."
+          : this.saveFailed ? "Autosave failed. Leaving will lose unsaved progress."
           : "Your seasonal run is autosaved — you can resume it later from the menu.",
       },
       ["Continue run", "Main menu"],
@@ -983,12 +985,14 @@ export class TuiGameController {
   }
 
   restart() {
-    // Play Again / new run abandons any parked autosave.
-    this.clearSeasonalSave();
+    // An incident never owns a seasonal save, including on Play Again.
+    const wasCrisis = this.gs?.gameMode === "crisis-command";
+    if (!wasCrisis) this.clearSeasonalSave();
     this.gs = null;
     this.queue = [];
     this.selectCb = null;
     this.state = createViewState();
+    if (wasCrisis) this.maybeOfferResume();
     this.emit();
   }
 
@@ -997,7 +1001,7 @@ export class TuiGameController {
   // the game state so the resumed season redraws exactly the cards the original
   // run would have, keeping seeded play and bug reports reproducible.
   persistSeasonalSave() {
-    if (!this.storage || !this.gs) return;
+    if (!this.gs) return;
     if (this.gs.gameMode === "crisis-command") return;
     const gs = this.gs;
     const rngState = typeof this.rng?.state === "function" ? this.rng.state() : null;
@@ -1016,12 +1020,8 @@ export class TuiGameController {
       rngState,
       state: gs,
     };
-    try {
-      this.storage.setItem(this.saveKey, JSON.stringify(payload));
-    } catch {
-      // Quota or serialization failure: degrade to no autosave rather than
-      // interrupting the run.
-    }
+    this.saveFailed = !writeCheckpoint(this.storage, this.saveKey, payload);
+    this.onSave?.(!this.saveFailed, `start of season ${payload.round + 1}`);
   }
 
   loadSeasonalSave() {
@@ -1030,6 +1030,8 @@ export class TuiGameController {
   }
 
   clearSeasonalSave() {
+    this.saveFailed = false;
+    this.onSave?.(true, null);
     if (!this.storage) return;
     try {
       this.storage.removeItem(this.saveKey);
@@ -1483,6 +1485,17 @@ export class TuiGameController {
     }
   }
 
+  startCrisis(company = "Forest Co-op") {
+    this.gs = createCrisisCommandState(company);
+    this.queue = [];
+    this.setState({ mode: "playing" });
+    this.processCrisisNext({
+      heading: "Incident Command Online",
+      body: "BC Forestry Simulator mode loaded. The Williams Lake pine beetle scenario is live.",
+      tone: "warning",
+    });
+  }
+
   processCrisisNext(notice = null) {
     const gs = this.gs;
 
@@ -1567,14 +1580,7 @@ export class TuiGameController {
         (idx) => {
           const seasonalRoles = getSeasonalPlayableRoles(FORESTER_ROLES);
           if (idx >= seasonalRoles.length) {
-            this.gs = createCrisisCommandState(company);
-            this.queue = [];
-            this.setState({ mode: "playing" });
-            this.processCrisisNext({
-              heading: "Incident Command Online",
-              body: "BC Forestry Simulator mode loaded. The Williams Lake pine beetle scenario is live.",
-              tone: "warning",
-            });
+            this.startCrisis(company);
             return;
           }
           const roleId = seasonalRoles[idx].id;

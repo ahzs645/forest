@@ -91,3 +91,71 @@ test('ASCII grid mode boots and plays a campaign start with the keyboard', async
 
   expect(runtimeErrors, runtimeErrors.join('\n')).toEqual([]);
 });
+
+test.describe('touch crew naming', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  for (const name of ['', 'Alder']) {
+    test(`grid Enter accepts the ${name ? 'typed' : 'default'} name by tap`, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem('bcForestry_displayMode', 'grid'));
+      await page.goto('/');
+      await page.locator('#campaign-btn').tap();
+      async function tapRegion(type, label = '') {
+        const handle = await page.waitForFunction(({ type, label }) => {
+          const grid = window.__forestGame.ui.gridView;
+          const r = grid._regions.find(entry => entry.type === type && (!label || entry.label.includes(label)));
+          if (!r) return null;
+          const { cellW, cellH } = grid.renderer;
+          return {
+            x: (type === 'submit' ? r.x + r.w - 5.5 : r.x + r.w / 2) * cellW,
+            y: (r.y + Math.floor(r.h / 2) + 0.5) * cellH,
+            width: r.w * cellW, height: r.h * cellH
+          };
+        }, { type, label });
+        const target = await handle.jsonValue();
+        expect(target.width).toBeGreaterThanOrEqual(44);
+        expect(target.height).toBeGreaterThanOrEqual(44);
+        await page.touchscreen.tap(target.x, target.y);
+      }
+      await tapRegion('option');
+      await tapRegion('option', 'Greenhorn');
+      await tapRegion('text-input');
+      await expect(page.locator('#text-input')).toBeFocused();
+      if (name) {
+        await page.locator('#text-input').fill(name);
+        await page.setViewportSize({ width: 844, height: 390 });
+        await page.waitForFunction(() => {
+          const grid = window.__forestGame.ui.gridView;
+          const submit = grid._regions.find(r => r.type === 'submit');
+          return grid.renderer.rows * grid.renderer.cellH <= 390
+            && submit && submit.x + submit.w === grid.renderer.cols;
+        });
+      }
+      await tapRegion('submit');
+      await expect(page.locator('#choices')).toContainText('Run it careful');
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bcft.campaign.v1')).crewName))
+        .toBe(name || 'The Timber Wolves');
+    });
+  }
+});
+
+test.describe('narrow touch grid tools', () => {
+  test.use({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
+
+  test('settings and restart remain reachable in the overflow menu', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('bcForestry_displayMode', 'grid'));
+    await page.goto('/');
+    await page.locator('#campaign-btn').tap();
+    await page.waitForFunction(() => window.__forestGame.ui.gridView._regions.some((entry) => entry.label === 'More'));
+    const point = await page.evaluate(() => {
+      const grid = window.__forestGame.ui.gridView;
+      const more = grid._regions.find((entry) => entry.type === 'tool' && entry.label === 'More');
+      return { x: (more.x + more.w / 2) * grid.renderer.cellW, y: (more.y + 1) * grid.renderer.cellH };
+    });
+    await page.touchscreen.tap(point.x, point.y);
+    await expect(page.locator('#modal-title')).toHaveText('Game menu');
+    await expect(page.locator('#modal-actions')).toContainText('Restart');
+    await page.locator('#modal-actions button').filter({ hasText: 'Settings' }).tap();
+    await expect(page.locator('#modal-title')).toContainText(/Settings/i);
+  });
+});

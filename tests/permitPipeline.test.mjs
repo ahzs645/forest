@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { applySeasonCarryForward } from '../js/game/campaign.js';
 import { createPermittingJourney } from '../js/journey/factory.js';
 import { OPERATING_AREAS } from '../js/data/operatingAreas.js';
 import {
@@ -15,6 +16,8 @@ import {
   getPermitFilesInLane,
   getReferralWindow,
   getWsaWindowDeskDays,
+  lastRoutineSubmissionDay,
+  reconcileWinterProgram,
   planQueueWork,
   reconcilePermitFiles,
   resubmitPermitFile,
@@ -692,4 +695,67 @@ test('a district meeting decides the one file it was about, not the whole night\
   withRandom(0.1, () => executeDeskDay(journey, 'stakeholder_meeting', { stakeholder: 'ministry' }));
   assert.equal(met.lane, 'issued');
   assert.equal(other.lane, 'decision', 'the other file waits for tonight\'s pass and its odds');
+});
+
+test('winter can issue exactly the eligible program even when a batch finishes together', () => {
+  for (const victory of [true, false]) {
+    for (const area of OPERATING_AREAS) {
+      const journey = createPermittingJourney({ areaId: area.id, area, scale: 'campaign' });
+      applySeasonCarryForward({ seasonLog: [{ id: 'fall', victory }] }, { id: 'winter' }, journey);
+      const permits = ensurePermitFiles(journey);
+      const target = victory ? 12 : 8;
+      assert.equal(permits.target, target);
+      assert.equal(permits.backlog, target - 7);
+      draftPermits(journey, permits.backlog);
+      submitPermits(journey, 20);
+      // With every application filed and no returns, all decisions should fit.
+      for (journey.day = 1; journey.day <= journey.deadline; journey.day++) {
+        advancePermitClocks(journey, { approvalRate: 1, completenessReturnRate: 0, random: () => 0.5 });
+        assert.ok(permits.approved <= target);
+      }
+      assert.equal(permits.approved + (permits.heldForFsp || 0), 12, area.id);
+    }
+  }
+});
+
+test('older winter saves shed excess backlog before active files and keep issued decisions', () => {
+  const journey = createPermittingJourney({ areaId: 'fort-st-john-plateau', scale: 'campaign' });
+  const permits = journey.permits;
+  permits.backlog += 3;
+  reconcileWinterProgram(journey);
+  assert.equal(permits.backlog, 5);
+  permits.backlog += 3;
+  syncPermitCounters(journey);
+  draftPermits(journey, 8);
+  const [issued] = getPermitFilesInLane(journey, 'decision');
+  issued.lane = 'issued';
+  syncPermitCounters(journey);
+  reconcileWinterProgram(journey);
+  assert.equal(permits.backlog, 0);
+  assert.equal(permits.drafting, 5);
+  assert.equal(permits.approved, 1);
+  assert.equal(getPermitFilesInLane(journey, 'issued')[0].id, issued.id);
+  const migrated = structuredClone(permits);
+  reconcileWinterProgram(journey);
+  assert.deepEqual(permits, migrated);
+});
+
+test('filing dates follow referral, decision and parallel notification clocks', () => {
+  const journey = makeJourney();
+  assert.equal(journey.deadline, 19);
+  assert.equal(createPermittingJourney({ areaId: 'fraser-plateau', scale: 'campaign' }).deadline, 20);
+  assert.equal(lastRoutineSubmissionDay(journey, { type: 'RUP' }), 17);
+  assert.equal(lastRoutineSubmissionDay(journey, { type: 'HCA' }), 16);
+  assert.equal(lastRoutineSubmissionDay(journey, { type: 'CP' }), 15);
+  assert.equal(lastRoutineSubmissionDay(journey, { type: 'RP', touchesStream: true }),
+    journey.deadline - Math.max(4, getWsaWindowDeskDays()));
+  const [file] = draftPermits(journey, 1, { types: ['CP'] });
+  journey.day = lastRoutineSubmissionDay(journey, file);
+  const action = buildActionOptions(journey).primary.find(option => option.value === 'process_permits');
+  assert.match(action.description, /File today for routine review/);
+  submitPermits(journey);
+  for (; journey.day <= journey.deadline; journey.day++) {
+    advancePermitClocks(journey, { approvalRate: 1, completenessReturnRate: 0, random: () => 0.5 });
+  }
+  assert.equal(file.issuedDay, journey.deadline);
 });

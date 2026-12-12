@@ -481,7 +481,8 @@ export const InitFlowMixin = {
       // If another button has focus (e.g. a role/area card reached via Tab),
       // let the browser's native Enter-activates-it behaviour run instead.
       const active = document.activeElement;
-      if (active && active.tagName === 'BUTTON' && active !== continueBtn) return;
+      if (active?.tagName === 'BUTTON' && active !== continueBtn
+        && !active.matches('.role-card.selected, .area-item.selected')) return;
 
       e.preventDefault();
       continueBtn.click();
@@ -597,7 +598,10 @@ export const InitFlowMixin = {
       `;
       card.addEventListener('click', () => {
         this._initState.roleId = role.id;
-        this._renderRoleCards(roles);
+        for (const button of this.roleGrid.querySelectorAll('.role-card')) {
+          button.classList.toggle('selected', button === card);
+          button.setAttribute('aria-pressed', String(button === card));
+        }
         this._setRoleGlossaryTerms(role);
         this._updateLaunchLabel(role);
         const activeArea = this._initAreas?.find((candidate) => candidate.id === this._initState.areaId) || this._initAreas?.[0];
@@ -679,7 +683,10 @@ export const InitFlowMixin = {
       `;
       item.addEventListener('click', () => {
         this._initState.areaId = area.id;
-        this._renderAreaList(areas);
+        for (const button of this.areaList.querySelectorAll('.area-item')) {
+          button.classList.toggle('selected', button === item);
+          button.setAttribute('aria-pressed', String(button === item));
+        }
         const activeRole = this._initRoles?.find((candidate) => candidate.id === this._initState.roleId) || this._initRoles?.[0];
         this._renderAreaDetail(area, activeRole);
         this._renderAreaGlossary(area);

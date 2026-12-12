@@ -188,6 +188,15 @@ export function getWsaWindowDeskDays() {
   return Math.max(1, Math.ceil(WSA_NOTIFICATION_WINDOW_DAYS / CALENDAR_DAYS_PER_DESK_DAY));
 }
 
+// Routine clocks run in sequence except for stream notification, which
+// starts on submission. Holds and deficiency letters can add more time.
+export function lastRoutineSubmissionDay(journey, file) {
+  const type = PERMIT_TYPES[file.type] || PERMIT_TYPES.CP;
+  const referral = type.referral ? getReferralWindow(journey).deskDays : 0;
+  const review = type.screeningDays + referral + type.decisionDays;
+  return journey.deadline - Math.max(review, file.touchesStream ? getWsaWindowDeskDays() : 0);
+}
+
 /**
  * The file identities a season draws on, in draft order. Names come off the
  * area's real cutblock pool (timber mark and block id) and its road network.
@@ -454,6 +463,24 @@ export function syncPermitCounters(journey) {
   return permits;
 }
 
+// Old campaign saves carried the full 15-file expedition queue into a
+// 12-file winter. Remove unstarted work first, then the least advanced
+// applications. Retain issued permits and their linked heritage files.
+export function reconcileWinterProgram(journey) {
+  const permits = ensurePermitFiles(journey);
+  const queue = permits.files.filter(countsInQueue);
+  const excess = queue.length + permits.backlog - permits.target;
+  if (excess <= 0) return;
+  permits.backlog = Math.max(0, permits.backlog - excess);
+  const pending = queue.filter(file => file.lane !== 'issued')
+    .sort((a, b) => PERMIT_LANES.indexOf(a.lane) - PERMIT_LANES.indexOf(b.lane));
+  const removed = new Set(pending.slice(0, Math.max(0, queue.length - permits.target)).map(file => file.id));
+  permits.files = permits.files.filter(file => !removed.has(file.id) && !removed.has(file.holdsFileId));
+  permits.revisionQueue = (permits.revisionQueue || []).filter(ticket => !removed.has(ticket.fileId)
+    && permits.files.some(file => file.id === ticket.fileId));
+  syncPermitCounters(journey);
+}
+
 /** The lane a file goes to next on its own path through the district. */
 function nextLane(file) {
   const def = PERMIT_TYPES[file.type] || PERMIT_TYPES.CP;
@@ -658,6 +685,14 @@ export function draftPermits(journey, count = DAILY_PERMIT_THROUGHPUT, { types =
   return drafted;
 }
 
+export function nextSubmissionBatch(journey, count = DAILY_PERMIT_THROUGHPUT) {
+  // An HCA permit holding a cutting permit goes in first.
+  return getPermitFilesInLane(journey, 'drafted')
+    .sort((a, b) => (Number(Boolean(b.holdsFileId)) - Number(Boolean(a.holdsFileId)))
+      || (a.laneEnteredDay || 0) - (b.laneEnteredDay || 0))
+    .slice(0, Math.max(0, count));
+}
+
 /**
  * Submit drafted files to the district. The completeness screen starts at
  * once; a WSA s.11 notification window starts alongside for anything that
@@ -667,12 +702,7 @@ export function draftPermits(journey, count = DAILY_PERMIT_THROUGHPUT, { types =
 export function submitPermits(journey, count = DAILY_PERMIT_THROUGHPUT) {
   ensurePermitFiles(journey);
   const submitted = [];
-  // An HCA permit holding a cutting permit goes in first: every day it sits
-  // in the drafting stack is a day the CP waits for it.
-  const drafted = getPermitFilesInLane(journey, 'drafted')
-    .sort((a, b) => (Number(Boolean(b.holdsFileId)) - Number(Boolean(a.holdsFileId)))
-      || (a.laneEnteredDay || 0) - (b.laneEnteredDay || 0));
-  for (const file of drafted.slice(0, Math.max(0, count))) {
+  for (const file of nextSubmissionBatch(journey, count)) {
     enterLane(file, 'screening', journey);
     if (file.touchesStream && !file.wsaClockCloses) {
       file.wsaClockCloses = (journey.day || 1) + getWsaWindowDeskDays();

@@ -27,16 +27,20 @@ test('campaign plays all four seasons through the year-end review', async ({ pag
   // /Back to/ below and loop the bot between the two prompts all spring.
   // "Waits for <crew>, on days off until day N" is an option the card shows
   // but cannot run today (it says why): a player passes it over, so the bot does.
-  const skip = /Glossary|Intel|Status|Help|Restart|Review the|More context|locked|NEEDS|Never mind|Program Binder|Consult|Briefing$|Camp & Support|Choose another method|Waits for|days off until/i;
+  const skip = /Set the tempo|Glossary|Intel|Status|Help|Restart|Review the|More context|locked|NEEDS|Never mind|Program Binder|Consult|Briefing$|Camp & Support|Choose another method|Waits for|days off until/i;
   // Objective-focused priorities keep the bot from wandering: close packages,
   // travel the mainline, and always take flow-advancing prompts.
   const prefer = [
+    /Work the block|Follow up missed fieldwork|Gather Data|Run Analysis/i,
     /Move out|On to |Close out the year|Begin|Continue|Confirm|Move On|Fold the map|Back to/i,
     /Journeyman/i,
     /Field Notebook|Ground-Truth|Values Sweep/i,
     /Standard Recon|Stay Mainline/i,
   ];
   const reviews = new Set();
+  const mornings = new Set();
+  let checkedBlock = false;
+  let reachedAnalysis = false;
   let sawYearEnd = false;
   let travelDestination = null;
   const verifiedDestinations = new Set();
@@ -69,6 +73,15 @@ test('campaign plays all four seasons through the year-end review', async ({ pag
       .filter((choice) => choice.live));
     const labels = choices.map((choice) => choice.label);
     if (!labels.length) continue;
+
+    if (labels.some(label => /Move out/i.test(label))) {
+      const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bcft.campaign.v1')));
+      expect(saved.activeJourney.daySeed.day).toBe(1);
+      expect(saved.stanceIndex).not.toBeNull();
+      mornings.add(saved.seasonIndex);
+    }
+    if (/BOUNDARY SHIFT|WTP, WILDLIFE & CH SWEEP/.test(body)) checkedBlock = true;
+    if (labels.some(label => /Run Analysis/i.test(label))) reachedAnalysis = true;
 
     if (travelDestination) {
       const terminal = await page.locator('#terminal').innerText();
@@ -114,6 +127,11 @@ test('campaign plays all four seasons through the year-end review', async ({ pag
   }
 
   expect(runtimeErrors, runtimeErrors.join('\n')).toEqual([]);
+  expect([...mornings]).toEqual([0, 1, 2, 3]);
+  expect(checkedBlock, 'complete a field inspection').toBe(true);
+  expect(reachedAnalysis, 'clear the planning data gate').toBe(true);
+  await expect(page.locator('.trail-view')).toBeHidden();
+  await expect(page.locator('#terminal .term-anchor').last()).toBeInViewport();
   expect(verifiedDestinations.size, 'the campaign must exercise destination-bound travel').toBeGreaterThan(0);
   expect([...reviews], 'every deployment should reach its season review').toEqual(['SPRING', 'SUMMER', 'FALL', 'WINTER']);
   expect(sawYearEnd, 'year-end review never rendered').toBeTruthy();

@@ -139,6 +139,12 @@
   }
 }
 
+// On short portrait screens leave room for the event and its first
+// consequences alongside the scrollable list of responses.
+@media (max-width: 600px) and (min-height: 600px) and (max-height: 760px) {
+  .game-screen .action-area { max-height: 41dvh; }
+}
+
 // Small mobile
 @include small-down {
   .status-bar {

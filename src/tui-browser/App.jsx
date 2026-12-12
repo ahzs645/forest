@@ -39,9 +39,9 @@ const HEADER_PANELS = [
   { kind: "help", label: "Help", key: "?" },
 ];
 
-function Header({ onExit, isCrisis, onOpenPanel }) {
+function Header({ onExit, isCrisis, onOpenPanel, inactive }) {
   return (
-    <header className="tui-header">
+    <header className="tui-header" inert={inactive}>
       <div className="tui-header-title">
         <span className="tui-header-brand">{isCrisis ? "BC Forestry Simulator" : "BC Forestry Trail"}</span>
         <span className="tui-header-tag">{isCrisis ? "Incident command TUI" : "Seasonal Strategy TUI"}</span>
@@ -530,7 +530,7 @@ function ScenarioAsciiMap({ map, features }) {
             : "tactical map"}
         </span>
       </div>
-      <div className={`tui-map-viewport ${mode === "tactical" ? "tactical" : "braille"}`}>
+      <div tabIndex={0} role="region" aria-label="Incident map" className={`tui-map-viewport ${mode === "tactical" ? "tactical" : "braille"}`}>
         <pre className="tui-scenario-map tui-map-layer">{renderedMap}</pre>
       </div>
       <div className="tui-map-legend">
@@ -1020,6 +1020,19 @@ export default function App() {
   });
 
   const [overlay, setOverlay] = useState(null);
+  const previousFocus = useRef(null);
+  function openPanel(kind) {
+    previousFocus.current = document.activeElement;
+    setOverlay(kind);
+  }
+
+  useEffect(() => {
+    if (!overlay && previousFocus.current) {
+      previousFocus.current.focus({ preventScroll: true });
+      previousFocus.current = null;
+    }
+  }, [overlay]);
+
   const overlayRef = useRef(null);
   overlayRef.current = overlay;
 
@@ -1033,7 +1046,10 @@ export default function App() {
         setOverlay(null);
         return;
       }
-      if (tag === "INPUT" || tag === "TEXTAREA" || event.metaKey) return;
+      if (tag === "INPUT" || tag === "TEXTAREA" || event.metaKey || event.ctrlKey || event.altKey) return;
+      // A tabbed-to button owns Enter and Space, including a choice that
+      // differs from the last one highlighted with the arrow keys.
+      if (tag === "BUTTON" && (event.key === "Enter" || event.key === " ")) return;
 
       // While a panel is up the card underneath takes no keys; its own key
       // closes it again.
@@ -1048,9 +1064,9 @@ export default function App() {
       // The panel keys, as the hub answers them. Not while the company
       // name is being typed: those letters belong to the name.
       const panel = OVERLAY_KEYS[event.key];
-      if (panel && !event.ctrlKey && !event.altKey && controller.getState().mode !== "setup-name") {
+      if (panel && controller.getState().mode !== "setup-name") {
         event.preventDefault();
-        setOverlay(panel);
+        openPanel(panel);
         return;
       }
 
@@ -1064,6 +1080,11 @@ export default function App() {
       ) {
         event.preventDefault();
         controller.handleKey(toKeyInput(event));
+        if (["ArrowUp", "ArrowDown", "j", "k"].includes(event.key)
+          && controller.getState().mode !== "setup-name") {
+          const index = controller.getState().selected;
+          document.querySelectorAll(".tui-option")[index]?.focus();
+        }
       }
     };
 
@@ -1076,29 +1097,12 @@ export default function App() {
 
   const isCrisis = state.gameState?.gameMode === "crisis-command";
 
-  // Hub deep-link: tui.html?mode=crisis-command jumps straight into the
-  // incident with the default company name.
-  const crisisRequested = useRef(
-    typeof window !== "undefined" &&
-    new URLSearchParams(window.location.search).get("mode") === "crisis-command"
-  );
+  // Enter the incident directly. Selecting "Start a new run" on the
+  // seasonal resume prompt would delete an unrelated parked year.
   useEffect(() => {
-    if (!crisisRequested.current) return;
-    // StrictMode may replay the effect before React publishes a new snapshot.
-    // Read the controller's current stage so a second pass cannot submit the
-    // first seasonal role using stale setup-name state.
-    const current = controller.getState();
-    if (current.mode === "resume") {
-      // Crisis deep-link takes priority over a parked seasonal run: discard the
-      // resume prompt (Start a new run) and continue into the crisis flow.
-      selectOption(current.options.length - 1);
-    } else if (current.mode === "setup-name") {
-      controller.handleKey({ name: "return" });
-    } else if (current.mode === "setup-role" && current.options.length) {
-      crisisRequested.current = false;
-      selectOption(current.options.length - 1);
-    }
-  }, [state.mode, state.options.length, controller, selectOption]);
+    if (new URLSearchParams(window.location.search).get("mode") !== "crisis-command") return;
+    if (["setup-name", "resume"].includes(controller.getState().mode)) controller.startCrisis();
+  }, [controller]);
 
   // A finished crisis (or year) plants its tree in the career forest, as the
   // in-page seasonal adapter does (js/game/seasonalAdapter.js). Filed once,
@@ -1115,8 +1119,8 @@ export default function App() {
   return (
     <main className="tui-app-shell">
       <div className="tui-shell">
-        <Header onExit={exitGame} isCrisis={isCrisis} onOpenPanel={setOverlay} />
-        <div className="tui-main">
+        <Header onExit={exitGame} isCrisis={isCrisis} onOpenPanel={openPanel} inactive={!!overlay} />
+        <div className="tui-main" inert={!!overlay}>
           <Dashboard gameState={state.gameState} />
           <div className="tui-stage">
             <FieldRadio

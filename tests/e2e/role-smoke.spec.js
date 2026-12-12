@@ -120,8 +120,7 @@ test('recce smoke exposes role-specific ground-truth actions', async ({ page }) 
   await expect(workTheBlock).toBeVisible();
   await expect(workTheBlock).toContainText('Walk the boundary and ribbon it');
   await workTheBlock.click();
-  await expect(page.locator('#choices button').filter({ hasText: 'Continue' })).toBeVisible();
-  await page.locator('#choices button').filter({ hasText: 'Continue' }).click();
+  await expect(page.locator('#terminal')).toContainText('BOUNDARY SHIFT');
   // Ground-truthing a block is the shift (js/journey/dayPlan.js), so the day
   // closes out on it rather than returning to the menu for another action.
   await expect(page.locator('#choices button').filter({ hasText: /Begin Shift \d+/ })).toBeVisible();

@@ -667,6 +667,8 @@ export async function runFinalDebrief(ui, journey, victory) {
   const crewName = journey.companyName || 'The crew';
   const daysUsed = journey.day - 1;
 
+  ui.trailView?.stop();
+  ui.clearMissionStatus?.();
   // --- Stage 1: Final report decision ---
   ui.clear();
   ui.writeHeader(victory ? 'THE WORK IS DONE' : 'THE WORK STOPS HERE');
@@ -704,7 +706,7 @@ export async function runFinalDebrief(ui, journey, victory) {
 
   // --- Stage 2: The road home ---
   ui.clear();
-  ui.writeHeader(getEndBanner(victory, scoreResult.grade));
+  ui.write(getEndBanner(victory, scoreResult.grade), 'term-header term-anchor');
   ui.writeBox(pickEndArt(journey, victory));
   ui.write(victory
     ? buildVictoryNarrative(journey, areaName, crewName, daysUsed)

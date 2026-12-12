@@ -27,10 +27,37 @@ body[data-display-mode="modern"] {
   .classic-only,
   .header,
   .status-area,
-  .side-panel,
-  .panel-backdrop,
+  .side-panel:not(.open),
   #status-btn {
     display: none !important;
+  }
+
+  // The mission and full resource list are also needed on small screens.
+  .side-panel.open {
+    position: fixed;
+    inset: 0 0 0 auto;
+    width: min(350px, 90vw);
+    z-index: 50;
+    border-left: 1px solid var(--border);
+
+    .close-btn {
+      display: flex;
+    }
+  }
+
+  .panel-backdrop:not([hidden]) {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.7);
+    z-index: 40;
+  }
+
+  #modern-status-btn {
+    width: auto;
+    padding: 0 var(--space-sm);
+    font-size: var(--font-size-sm);
+    color: var(--fg-bright);
   }
 
   // Show modern elements
@@ -495,7 +522,7 @@ body[data-display-mode="modern"] .choices--modern {
   padding: 2px 8px;
   background: var(--selection);
   border: 1px solid var(--accent);
-  color: var(--accent);
+  color: var(--fg-bright);
   font-weight: bold;
   font-size: var(--font-size-xs);
   letter-spacing: 0.5px;
@@ -732,6 +759,7 @@ body[data-display-mode="modern"] .footer-hotkeys {
     text-overflow: ellipsis;
   }
 
+  .modern-logo-icon,
   .modern-subtitle {
     display: none;
   }
@@ -742,18 +770,24 @@ body[data-display-mode="modern"] .footer-hotkeys {
     display: none;
   }
 
+  // Leave the small log pane to the actual story.
+  body[data-display-mode="modern"] .terminal-window-header {
+    display: none;
+  }
+
   // Four cards side by side leaves each one too narrow to read its own
   // label. Two up on a portrait phone, still four across in landscape.
   body[data-display-mode="modern"] .modern-stats-row {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
     padding: var(--space-sm);
     gap: var(--space-sm);
   }
 
   .modern-stat-card {
     min-width: 0;
-    padding: var(--space-sm);
+    gap: 0;
+    padding: var(--space-xs) var(--space-sm);
 
     .stat-card-value {
       font-size: var(--font-size-base);
@@ -846,6 +880,12 @@ body[data-display-mode="modern"] .footer-hotkeys {
   body[data-display-mode="modern"] .terminal-window {
     flex: none;
     height: 12rem;
+
+    @include mobile-down {
+      height: 15rem;
+      margin: var(--space-xs) var(--space-sm);
+      padding: var(--space-sm);
+    }
   }
 
   body[data-display-mode="modern"] .terminal-window:has(.trail-view:not([hidden]):not(.is-collapsed)) {

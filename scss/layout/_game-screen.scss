@@ -23,6 +23,14 @@
   overflow: hidden;
 }
 
+#save-warning {
+  flex: none;
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--danger);
+  font-size: var(--font-size-sm);
+  font-weight: bold;
+}
+
 .action-area {
   padding: var(--space-sm);
   background: var(--surface);
@@ -62,6 +70,11 @@
     color: var(--accent);
     letter-spacing: -1px;
     flex-shrink: 0;
+  }
+
+  .strip-time {
+    flex-shrink: 0;
+    color: var(--accent);
   }
 
   .strip-meter-text {

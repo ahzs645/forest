@@ -109,13 +109,31 @@ export class ForestryTrailGame {
     this.ui.showLog(logEntries);
   }
 
+  reportSave(saved, location) {
+    if (saved) this.lastSave = location;
+    this.saveFailed = !saved;
+    const warning = document.getElementById('save-warning');
+    if (warning) warning.hidden = saved;
+  }
+
+  get saveMessage() {
+    const last = this.lastSave ? `Last save — ${this.lastSave}.` : 'No checkpoint for this run yet.';
+    return this.saveFailed ? `Autosave failed. ${last} Leaving will lose unsaved progress.` : last;
+  }
+
+  get returnLabel() {
+    if (this.saveFailed) return 'Leave without saving';
+    return this.lastSave ? 'Save & return to district office' : 'Return to district office';
+  }
+
   /** Persist the current decision checkpoint, including an in-progress shift. */
   checkpoint() {
     // Campaign deployments are saved by the campaign (bcft.campaign.v1);
     // writing the expedition slot here would shadow the year with a phantom
     // standalone run.
-    if (this._campaignActive) return;
-    saveActiveRun(this.journey);
+    if (this._campaignActive || !this.journey) return;
+    const period = this.journey.journeyType === 'manager' ? 'month' : 'day';
+    this.reportSave(saveActiveRun(this.journey), `${period} ${this.journey.day}`);
   }
 
   _bindKeyboard() {
@@ -156,8 +174,9 @@ export class ForestryTrailGame {
       onClose: () => { this._restartConfirmOpen = false; },
       buildContent: (container) => {
         const msg = document.createElement('p');
-        msg.textContent = 'The expedition stays on file up to its last checkpoint — '
-          + 'resume it from LOAD DATA. Abandoning deletes the save for good.';
+        msg.textContent = this.lastSave
+          ? `${this.saveMessage} Resume from LOAD DATA. Abandoning deletes the save for good.`
+          : this.saveMessage;
         msg.style.marginTop = '0';
         container.appendChild(msg);
       },
@@ -168,7 +187,8 @@ export class ForestryTrailGame {
           onSelect: () => { this.ui.closeModal(); }
         },
         {
-          label: 'Save & return to district office',
+          label: this.returnLabel,
+          danger: this.saveFailed,
           onSelect: () => {
             this.ui.closeModal();
             // The latest checkpoint is already on file; just hand back the hub.
@@ -206,8 +226,7 @@ export class ForestryTrailGame {
       onClose: () => { this._restartConfirmOpen = false; },
       buildContent: (container) => {
         const msg = document.createElement('p');
-        msg.textContent = 'The campaign year saves at the start of each deployment day and stays on file. '
-          + 'Resuming replays the current day from its morning.';
+        msg.textContent = `${this.saveMessage} Campaigns resume from the saved morning or briefing.`;
         msg.style.marginTop = '0';
         container.appendChild(msg);
       },
@@ -220,7 +239,8 @@ export class ForestryTrailGame {
           onSelect: () => { this.ui.closeModal(); }
         },
         {
-          label: 'Save & return to district office',
+          label: this.returnLabel,
+          danger: this.saveFailed,
           onSelect: () => {
             this.ui.closeModal();
             window.location.reload();
@@ -243,8 +263,7 @@ export class ForestryTrailGame {
       onClose: () => { this._restartConfirmOpen = false; },
       buildContent: (container) => {
         const msg = document.createElement('p');
-        msg.textContent = 'The seasonal run autosaves at each season boundary and stays on file — '
-          + 'resume it from SEASONAL or LOAD DATA. Resuming replays the current season from its start.';
+        msg.textContent = `${this.saveMessage} Seasonal runs resume from the start of the saved season.`;
         msg.style.marginTop = '0';
         container.appendChild(msg);
       },
@@ -256,7 +275,8 @@ export class ForestryTrailGame {
           onSelect: () => { this.ui.closeModal(); }
         },
         {
-          label: 'Save & return to district office',
+          label: this.returnLabel,
+          danger: this.saveFailed,
           onSelect: () => {
             this.ui.closeModal();
             if (!this._seasonalExitFn?.()) {
@@ -276,6 +296,7 @@ export class ForestryTrailGame {
    *   up front; off when the player has just stepped away from it
    */
   async start({ offerResume = true } = {}) {
+    this.reportSave(true, null);
     this.ui.prepareForNewGame();
     this.ui.clear();
     this.gameOver = false;
@@ -467,7 +488,7 @@ export class ForestryTrailGame {
     showJourneyIntro(this.ui, this.journey);
 
     ensureDaySeed(this.journey);
-    saveActiveRun(this.journey);
+    this.checkpoint();
     await this._mainLoop();
   }
 
@@ -482,6 +503,7 @@ export class ForestryTrailGame {
     this._seasonalExitFn = null;
     try {
       await runSeasonalGame(this.ui, {
+        onSave: (ok, location) => this.reportSave(ok, location),
         onExitAvailable: (fn) => { this._seasonalExitFn = fn; },
         onLogAvailable: (fn) => { this._seasonalLogFn = fn; }
       });
@@ -498,6 +520,7 @@ export class ForestryTrailGame {
    */
   async _resumeSavedRun(savedRun) {
     this.journey = savedRun;
+    this.reportSave(true, `${savedRun.journeyType === 'manager' ? 'month' : 'day'} ${savedRun.day}`);
     this.gameOver = false;
     this.victory = false;
     this.ui.writeHeader('EXPEDITION RESUMED');
@@ -564,7 +587,7 @@ export class ForestryTrailGame {
     const { clearCampaign } = await import('./campaign.js');
     this.ui.write('');
     this.ui.writeDanger(`Something broke in the district office: ${error.message}`);
-    this.ui.write('The campaign year is saved to the start of its current day.', 'term-dim');
+    this.ui.write(this.saveMessage, 'term-dim');
     const recovery = await this.ui.promptChoice('', [
       { label: 'Reload & Resume', value: 'reload' },
       { label: 'Discard the campaign year', value: 'fresh' }
@@ -666,7 +689,7 @@ export class ForestryTrailGame {
         // with the same draw and the same outcomes.
         if (!this.gameOver && !this.victory) {
           ensureDaySeed(this.journey);
-          saveActiveRun(this.journey);
+          this.checkpoint();
         }
       } catch (error) {
         // A crash must not reach the debrief or poison the career record.
@@ -681,7 +704,7 @@ export class ForestryTrailGame {
         if (isDevBuild && error.stack) {
           this.ui.write(error.stack, 'term-dim');
         }
-        this.ui.write('Your expedition is saved up to the start of this day.', 'term-dim');
+        this.ui.write(this.saveMessage, 'term-dim');
 
         // Offer recovery and a clean break, so a bug on resume is not a trap.
         const recovery = await this.ui.promptChoice('', [

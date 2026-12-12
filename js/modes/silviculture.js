@@ -372,6 +372,7 @@ export async function runSilvicultureDay(game) {
       dayHeader: buildSilvicultureDayHeader(journey),
       statusLine: buildSilvicultureStatusLine(journey),
       label: 'MORNING CHECK-INS',
+      guide: journey.day === 1 && freeChoices.count === 0 ? 'Start with Plant. It uses today. Inspect finished blocks. Check Status for the full program.' : null,
       title: buildSilvicultureQuietTitle(journey, seasonInfo),
       body: buildSilvicultureQuietBody(journey, seasonInfo, silvicultureState, currentSeason),
       context: buildSilvicultureContextLines(journey, seasonInfo, silvicultureState, zoneProfile),
@@ -390,7 +391,7 @@ export async function runSilvicultureDay(game) {
     await processAction(game, actionId, currentSeason, seasonMods, silvicultureState, zoneProfile);
 
     ui.updateAllStatus(journey);
-    settleDayPass(journey, freeChoices, ui);
+    await settleDayPass(journey, freeChoices, ui);
   }
   // The day's result screen shows the program after the day's work, not
   // the panel from before it.
@@ -765,7 +766,8 @@ function updateSilvicultureMissionStatus(ui, journey, seasonInfo, zoneProfile) {
   const roster = getSilvicultureContractorRoster(journey, zoneProfile);
   const summary = summarizeProgram(journey.program);
 
-  const facts = [];
+  const daysLeft = Math.max(0, journey.deadline - journey.day);
+  const facts = [{ label: 'Days left', value: String(daysLeft), tone: daysLeft <= 3 ? 'danger' : undefined }];
   if (seasonInfo) {
     facts.push({ label: 'Season', value: `${seasonInfo.name} · Y${seasonInfo.year}` });
   }

@@ -882,6 +882,7 @@ export async function runPlanningDay(game) {
 
   // Check for event at start of day. Day 1 stays event-free so the player meets
   // the normal planning loop before the game starts throwing disruptions.
+  let briefOutcome = null;
   const event = !resumed && journey.day > 1 ? checkForEvent(journey) : null;
   if (event) {
     const daysLeft = Number.isFinite(journey.deadline)
@@ -899,6 +900,12 @@ export async function runPlanningDay(game) {
           `budget ${formatDollars((journey.resources.budget || 0) / 1000)}k`,
         ]),
         onRender: () => updatePlanningMissionStatus(ui, journey, seasonInfo),
+        showWithWork: (messages) => {
+          if ((journey.protagonist?.energy ?? journey.resources.energy) <= 0
+            || checkPlanningEndConditions(journey)) return false;
+          briefOutcome = messages;
+          return true;
+        },
         onResolved: ({ spendsDay, setAside }) => {
           if (spendsDay) spendDay(journey);
           checkpointDeskDay(game, {
@@ -960,6 +967,8 @@ export async function runPlanningDay(game) {
         `budget ${formatDollars((journey.resources.budget || 0) / 1000)}k`,
       ]),
       label: 'AT THE DESK',
+      outcome: freeChoices.count === 0 ? briefOutcome : null,
+      guide: journey.day === 1 && freeChoices.count === 0 ? 'Spend today on Gather Data. Reach 80% to unlock analysis. Reading the file is free.' : null,
       title: 'THE FILE, AS IT STANDS',
       body: guidance.headline || 'The file is yours today. Pick the lane that moves it.',
       context: buildPlanningContextLines(journey, seasonInfo),
@@ -982,7 +991,7 @@ export async function runPlanningDay(game) {
       break;
     }
     if (chosen === 'noop') {
-      if (settleDayPass(journey, freeChoices, ui)) break;
+      if (await settleDayPass(journey, freeChoices, ui)) break;
       continue;
     }
 
@@ -991,7 +1000,7 @@ export async function runPlanningDay(game) {
     const outcome = await processAction(game, action.value, seasonInfo);
     if (outcome?.cancelled) {
       // Backed out of a submenu: nothing happened, the day is still open.
-      if (settleDayPass(journey, freeChoices, ui)) break;
+      if (await settleDayPass(journey, freeChoices, ui)) break;
       continue;
     }
     if (dayIsSpent(journey)) checkpointDeskDay(game, { progressBeforeDay });
@@ -1008,7 +1017,7 @@ export async function runPlanningDay(game) {
       }]);
     }
 
-    if (settleDayPass(journey, freeChoices, ui)) {
+    if (await settleDayPass(journey, freeChoices, ui)) {
       break;
     }
 

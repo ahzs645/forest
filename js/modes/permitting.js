@@ -35,6 +35,8 @@ import {
   getPermitFilesInLane,
   getReferralWindow,
   hasQueueWork,
+  lastRoutineSubmissionDay,
+  nextSubmissionBatch,
   planQueueWork,
   reconcilePermitFiles,
   resubmitPermitFile,
@@ -680,19 +682,26 @@ function getPermittingPressureLabel(pressureId) {
   return labels[pressureId] || 'Package';
 }
 
+function filingHint(journey, files) {
+  const day = Math.min(...files.map(file => lastRoutineSubmissionDay(journey, file)));
+  if (journey.day > day) return `Past the routine filing date (day ${day})`;
+  if (journey.day === day) return 'File today for routine review';
+  return `File by day ${day} for routine review`;
+}
+
 function describeQueueWork(journey) {
   const plan = planQueueWork(journey);
   switch (plan.step) {
     case 'draft':
       return {
         label: 'Process Permits',
-        description: `Work the queue | Draft ${plan.count} application${plan.count === 1 ? '' : 's'} out of the backlog — the block, the road, the camp each get a file`,
+        description: `Work the queue | Draft ${plan.count} application${plan.count === 1 ? '' : 's'} out of the backlog. For cutting permits, submit by day ${lastRoutineSubmissionDay(journey, { type: 'CP' })}`,
         step: plan
       };
     case 'submit':
       return {
         label: 'Process Permits',
-        description: `Work the queue | Submit ${plan.count} drafted file${plan.count === 1 ? '' : 's'} to the district; the completeness screen and any WSA s.11 window start today`,
+        description: `Work the queue | Submit ${plan.count} drafted file${plan.count === 1 ? '' : 's'} to the district. ${filingHint(journey, nextSubmissionBatch(journey))}`,
         step: plan
       };
     case 'chase':
@@ -1220,6 +1229,7 @@ export async function runPermittingDay(game) {
 
   // Check for random event at start of day. Day 1 is event-free onboarding so
   // the player sees the normal permitting loop before any exception arrives.
+  let briefOutcome = null;
   const event = !resumed && journey.day > 1 ? checkForEvent(journey) : null;
   if (event) {
     const outcome = await runDaySituation(game, event, {
@@ -1227,6 +1237,12 @@ export async function runPermittingDay(game) {
         dayHeader: buildPermittingDayHeader(journey),
         statusLine: buildPermittingStatusLine(journey),
         onRender: () => updatePermittingMissionStatus(ui, journey),
+        showWithWork: (messages) => {
+          if ((journey.protagonist?.energy ?? journey.resources.energy) <= 0
+            || checkPermittingEndConditions(journey)) return false;
+          briefOutcome = messages;
+          return true;
+        },
         onResolved: ({ spendsDay, setAside }) => {
           if (spendsDay) spendDay(journey);
           reconcilePermitFiles(journey);
@@ -1274,6 +1290,8 @@ export async function runPermittingDay(game) {
       dayHeader: buildPermittingDayHeader(journey),
       statusLine: buildPermittingStatusLine(journey),
       label: 'THE MORNING QUEUE',
+      outcome: freeChoices.count === 0 ? briefOutcome : null,
+      guide: journey.day === 1 && freeChoices.count === 0 ? 'Process Permits uses today. Draft first, then submit tomorrow. Only issued permits count. Check Status for deadlines.' : null,
       title: buildPermittingQuietTitle(journey),
       body: buildPermittingQuietBody(journey),
       context: buildPermittingContextLines(journey),
@@ -1300,7 +1318,7 @@ export async function runPermittingDay(game) {
     }
 
     if (actionId === 'noop') {
-      if (settleDayPass(journey, freeChoices, ui)) break;
+      if (await settleDayPass(journey, freeChoices, ui)) break;
       continue;
     }
 
@@ -1318,7 +1336,7 @@ export async function runPermittingDay(game) {
 
     // Update status panels
     ui.updateAllStatus(journey);
-    settleDayPass(journey, freeChoices, ui);
+    await settleDayPass(journey, freeChoices, ui);
   }
 
   // End of day processing
@@ -1389,6 +1407,12 @@ function buildPermittingQuietBody(journey) {
     parts.push(`${referrals} file${referrals === 1 ? ' is' : 's are'} out on referral with ${nationName(journey)}, waiting on a response.`);
   } else if (backlog > 0) {
     parts.push(`${backlog} application${backlog === 1 ? '' : 's'} deep in the backlog.`);
+  }
+  const cutoff = lastRoutineSubmissionDay(journey, { type: 'CP' });
+  if (backlog && journey.day >= cutoff - 2) {
+    parts.push(journey.day >= cutoff
+      ? 'New cutting permits still need a drafting day. Routine review would finish too late.'
+      : `Draft cutting permits by day ${cutoff - 1} to file by day ${cutoff}.`);
   }
   const clocks = formatPermitClockLines(journey, 2);
   if (clocks.length) {
@@ -1468,6 +1492,10 @@ function updatePermittingMissionStatus(ui, journey) {
   for (const line of formatPermitClockLines(journey, 2)) {
     alerts.push({ level: 'warn', text: line });
   }
+  const batch = nextSubmissionBatch(journey);
+  if (batch.length) {
+    alerts.unshift({ level: 'warn', text: filingHint(journey, batch) });
+  }
   if (daysRemaining <= 5) {
     alerts.push({ level: 'danger', text: `Deadline pressure: ${daysRemaining} day${daysRemaining === 1 ? '' : 's'} remaining.` });
   }
@@ -1501,8 +1529,10 @@ function displayPermittingBriefing(ui, journey) {
   ui.write(`  Screening: ${journey.permits.submitted} | On referral: ${journey.permits.inReferral || 0}`);
   ui.write(`  At the District Manager: ${journey.permits.inReview} | Deficiency letters: ${journey.permits.needsRevision}`);
   const live = getPermitFiles(journey).filter((file) => file.lane !== 'issued');
-  for (const file of live.slice(0, 8)) {
-    ui.write(`    - ${file.label}: ${describeLane(file, journey)}`);
+  ui.write('  Allow extra days for holds or returned files.');
+  for (const file of live) {
+    const hint = file.lane === 'drafted' ? ` · ${filingHint(journey, [file])}` : '';
+    ui.write(`    - ${file.label}: ${describeLane(file, journey)}${hint}`);
   }
   const referral = getReferralWindow(journey);
   ui.write(`  Referral window this season: ${referral.calendarDays} calendar days (${referral.deskDays} desk day${referral.deskDays === 1 ? '' : 's'})`);
@@ -2137,11 +2167,14 @@ async function endOfDayProcessing(game, meetingsToday, crisisMode, progressBefor
   updatePermittingMissionStatus(ui, journey);
 
   // The night the run ends, the button says so instead of promising a day.
-  const continueLabel = checkPermittingEndConditions(journey)?.gameOver
-    ? 'The work stops here...'
-    : daysLeft > 0
-      ? `Start next day... (${daysLeft} day${daysLeft === 1 ? '' : 's'} left, ${permitPct}% issued)`
-      : 'Start next day... (DEADLINE)';
+  const ending = checkPermittingEndConditions(journey);
+  const continueLabel = ending?.victory
+    ? 'Review the completed permit queue'
+    : ending?.gameOver
+      ? 'The work stops here...'
+      : daysLeft > 0
+        ? `Start next day... (${daysLeft} day${daysLeft === 1 ? '' : 's'} left, ${permitPct}% issued)`
+        : 'Start next day... (DEADLINE)';
   await ui.promptChoice('', [{ label: continueLabel, value: 'next' }]);
 }
 

@@ -137,19 +137,20 @@ async function standOnFirstBlock(page) {
 }
 
 for (const mode of ['classic', 'modern']) {
-  test(`${mode} results use one plain Continue button`, async ({ page }, info) => {
+  test(`${mode} field results advance directly to the next shift`, async ({ page }, info) => {
     await page.addInitScript(mode => localStorage.setItem('bcForestry_displayMode', mode), mode);
     await start(page);
     await standOnFirstBlock(page);
     await page.locator('#choices button').filter({ hasText: 'Work the block' }).click();
     const button = page.locator('#choices button');
     await expect(button).toHaveCount(1);
-    await expect(button).toHaveText('Continue');
+    await expect(button).toContainText('Begin Shift 2');
+    await expect(page.locator('#terminal')).toContainText('BOUNDARY SHIFT');
     await expect(button.locator('.choice-key, .card-header, .choice-hint, .card-hint')).toHaveCount(0);
     await expect(page.locator('#radio-section')).toBeHidden();
     await page.screenshot({ path: info.outputPath('simple-continue.png') });
     await button.press('Enter');
-    await expect(page.locator('#choices button').filter({ hasText: /Begin Shift \d+/ })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.__forestGame.journey.day)).toBe(2);
   });
 }
 
@@ -157,7 +158,8 @@ test('travel uses Trail View without a second animation in the log', async ({ pa
   await start(page);
   await page.locator('#choices button').filter({ hasText: 'Move on to' }).click();
   await page.locator('#choices button').filter({ hasText: 'Risky Shortcut' }).click();
-  await expect(page.locator('#choices button')).toHaveText('Continue');
+  await expect(page.locator('#choices button')).toContainText('Begin Shift 2');
+  await expect(page.locator('#terminal')).toContainText('TRAVEL RESULTS');
   await expect(page.locator('#terminal .scene-canvas, #terminal .scene-skip-hint')).toHaveCount(0);
   await expect(page.locator('.trail-view')).toBeVisible();
   await expect(page.locator('#radio-section')).toBeHidden();
@@ -170,4 +172,17 @@ test('standing down uses Trail View without a second camp animation', async ({ p
   await page.locator('#choices button').filter({ hasText: 'Stand down' }).click();
   await expect(page.locator('#choices button').filter({ hasText: /Begin Shift \d+/ })).toBeVisible();
   await expect(page.locator('#terminal .scene-canvas')).toHaveCount(0);
+});
+
+test('changing tempo twelve times leaves the shift available until the player agrees', async ({ page }) => {
+  await start(page);
+  const choices = page.locator('#choices button');
+  for (let pass = 0; pass < 12; pass++) {
+    await choices.filter({ hasText: 'Set the tempo' }).click();
+    await choices.filter({ hasText: 'Leave it' }).click();
+    await choices.filter({ hasText: 'Full rations' }).click();
+  }
+  await choices.filter({ hasText: 'Keep working' }).click();
+  await expect(choices.filter({ hasText: 'Move on to' })).toBeVisible();
+  expect(await page.evaluate(() => window.__forestGame.journey.day)).toBe(1);
 });

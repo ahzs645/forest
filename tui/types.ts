@@ -23,7 +23,7 @@ type BaseContent = {
 };
 
 export type ContentData =
-  | (BaseContent & { type: "message"; heading?: string; body: string })
+  | (BaseContent & { type: "message" | "confirm" | "resume"; heading?: string; body: string })
   | {
       type: "assignment" | "task" | "issue" | "event" | "temptation" | "scenario";
       title: string;

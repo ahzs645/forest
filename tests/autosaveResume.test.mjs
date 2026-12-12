@@ -114,3 +114,44 @@ test("Start a new run discards the save and returns to setup", () => {
   assert.equal(b.getState().mode, "setup-name");
   assert.ok(!storage.has("bc-forestry-trail/seasonal-run/v1"), "starting fresh clears the save");
 });
+
+test("seasonal storage failures are reported and the next season can recover", () => {
+  const storage = memoryStorage();
+  const writes = [];
+  const save = storage.setItem;
+  storage.setItem = () => { throw new Error("quota"); };
+  const controller = new TuiGameController({ seed: 7, storage,
+    onSave: (ok, label) => writes.push([ok, label]) });
+  startRun(controller);
+  assert.deepEqual(writes.at(-1), [false, "start of season 1"]);
+  assert.equal(controller.hasSavedRun(), false);
+  storage.setItem = save;
+  play(controller, { stopAtRound: 2 });
+  assert.deepEqual(writes.at(-1), [true, "start of season 2"]);
+  assert.equal(controller.hasSavedRun(), true);
+});
+
+test("entering and replaying Crisis Command preserves a parked seasonal year", () => {
+  const storage = memoryStorage();
+  const key = "bc-forestry-trail/seasonal-run/v1";
+  const year = newController(storage);
+  startRun(year);
+  play(year, { stopAtRound: 2 });
+  const parked = storage.getItem(key);
+  assert.ok(parked);
+
+  const incident = newController(storage);
+  incident.startCrisis();
+  assert.equal(incident.getState().gameState.gameMode, "crisis-command");
+  incident.requestExit();
+  incident.selectOption(0); // Keep playing.
+  assert.equal(storage.getItem(key), parked);
+  play(incident);
+  assert.equal(incident.getState().mode, "end");
+  incident.selectOption(0); // Play again.
+  assert.equal(storage.getItem(key), parked);
+  assert.equal(incident.getState().mode, "resume");
+  incident.selectOption(0);
+  assert.equal(incident.getState().gameState.round, year.getState().gameState.round);
+  assert.deepEqual(incident.getState().gameState.metrics, year.getState().gameState.metrics);
+});

@@ -74,7 +74,9 @@ export class GridView {
 
     this._onResize = () => {
       this.renderer.resize();
-      this._dirty = true;
+      // Keep hit targets in the new cell coordinates even on the first
+      // tap after rotating the phone or opening the software keyboard.
+      this._draw();
     };
     this._onFocus = () => { this._dirty = true; };
     this._onClick = (e) => this._handleClick(e);
@@ -205,6 +207,16 @@ export class GridView {
     return { x, y, ...this.renderer.cellAt(x, y) };
   }
 
+  usesStatusOverlay() {
+    return this.enabled && this.renderer.cols < MIN_COLS_FOR_SIDEBAR;
+  }
+
+  pageLog(direction) {
+    if (!this._logGeom) return;
+    const step = Math.max(1, this._logGeom.h - 1);
+    this._scrollLog(this._scrollOffset + direction * step);
+  }
+
   _scrollLog(offset) {
     const g = this._logGeom;
     if (!g) return;
@@ -262,7 +274,11 @@ export class GridView {
     const mainW = cols - sideW;
 
     this._drawHeader(t, C, cols);
-    this._drawStatusStrip(t, C, cols);
+    if (document.getElementById('save-warning')?.hidden === false) {
+      t.drawText('AUTOSAVE FAILED · Unsaved progress', 1, 1, C.danger);
+    } else {
+      this._drawStatusStrip(t, C, cols);
+    }
 
     const top = 2;
     const bottom = rows - (this._touch ? 2 : 1); // footer row (tap chips need a spacer)
@@ -293,7 +309,7 @@ export class GridView {
       const detail = this._focusedDetailRows(optionRows, mainW - 4).length;
       const extra = detail ? Math.max(0, 1 + detail - step) : 0;
       optH = Math.min(optionRows.length * step + 2 + extra, cap);
-    } else if (inputVisible) optH = 3;
+    } else if (inputVisible) optH = this._touch ? Math.max(3, Math.ceil(44 / this.renderer.cellH)) : 3;
 
     const logH = bottom - top - optH - (hasSidebar ? 0 : (this.ui._missionStatus ? 1 : 0));
 
@@ -330,7 +346,7 @@ export class GridView {
     if (optionRows.length) {
       this._drawOptions(t, C, mainX, bottom - optH, mainW, optH, optionRows);
     } else if (inputVisible) {
-      this._drawInput(t, C, mainX, bottom - optH, mainW);
+      this._drawInput(t, C, mainX, bottom - optH, mainW, optH);
     }
 
     this._drawFooter(t, C, rows - 1, cols);
@@ -371,6 +387,15 @@ export class GridView {
   }
 
   _drawStatusStrip(t, C, cols) {
+    // Strategy cards hide the expedition HUD. Its old crew and day still
+    // live in the DOM, so draw the active season and role in their place.
+    if (document.getElementById('status-bar')?.style.display === 'none') {
+      const facts = this.ui._missionStatus?.facts || [];
+      const context = facts.filter((fact) => ['Season', 'Role'].includes(fact.label))
+        .map((fact) => fact.value).join(' · ');
+      t.drawText(clip(context || 'STRATEGY DASHBOARD', cols - 2), 1, 1, C.bright);
+      return;
+    }
     const items = Array.from(document.querySelectorAll('#status-bar .status-item'));
     let x = 1;
     for (const item of items) {
@@ -413,7 +438,8 @@ export class GridView {
     for (let r = y; r < limit; r++) t.set(x + w - 1, r, '│', C.border);
 
     // FIELD RADIO
-    const radioVisible = this.ui.radioSection && !this.ui.radioSection.hidden
+    const strategy = document.getElementById('status-bar')?.style.display === 'none';
+    const radioVisible = !strategy && this.ui.radioSection && !this.ui.radioSection.hidden
       && this.ui.radioPanel?.textContent;
     if (radioVisible && section('FIELD RADIO')) {
       const frame = this.ui.radioPanel.textContent.split('\n');
@@ -472,6 +498,8 @@ export class GridView {
       }
       row += 1;
     }
+
+    if (strategy) return;
 
     // CREW
     const crew = Array.from(document.querySelectorAll('#crew-panel .crew-member, #crew-panel .protagonist-status'));
@@ -556,7 +584,9 @@ export class GridView {
       const bar = progressBar(mission.meter.value, 6, false);
       t.drawText(bar, sx, y, C.accent);
       sx += bar.length + 1;
-      const text = mission.meter.text || '';
+      const days = mission.facts?.find(fact => fact.label === 'Days left')?.value;
+      const time = days === '0' ? 'Final day' : days ? `${days}d left` : '';
+      const text = [mission.meter.label, mission.meter.text, time].filter(Boolean).join(' ');
       t.drawText(text, sx, y, C.bright);
       sx += text.length + 1;
     }
@@ -755,26 +785,29 @@ export class GridView {
     }
   }
 
-  _drawInput(t, C, x, y, w) {
-    t.drawBox(x, y, w, 3, C.borderStrong, 'INPUT');
+  _drawInput(t, C, x, y, w, h) {
+    t.drawBox(x, y, w, h, C.borderStrong, 'INPUT');
+    const row = y + Math.floor(h / 2);
     const value = this.ui.textInput?.value || '';
     const placeholder = this.ui.textInput?.placeholder || '';
     const blink = Math.floor(Date.now() / 500) % 2 === 0;
     const shown = value || '';
-    t.drawText('> ', x + 2, y + 1, C.accent);
+    t.drawText('> ', x + 2, row, C.accent);
     if (shown) {
-      t.drawText(shown.slice(-(w - 10)), x + 4, y + 1, C.bright);
+      t.drawText(shown.slice(-(w - 14)), x + 4, row, C.bright);
     } else {
-      t.drawText(placeholder.slice(0, w - 10), x + 4, y + 1, C.dim);
+      t.drawText(placeholder.slice(0, w - 14), x + 4, row, C.dim);
     }
-    if (blink) t.drawText('█', x + 4 + Math.min(shown.length, w - 10), y + 1, C.accent);
+    if (blink) t.drawText('█', x + 4 + Math.min(shown.length, w - 14), row, C.accent);
     const enter = '[ENTER]';
-    t.drawText(enter, x + w - 2 - enter.length, y + 1, C.muted);
-    this._regions.push({ x: x + 1, y: y + 1, w: w - 2, h: 1, action: () => this.ui.textInput?.focus() });
-    this._regions.push({
-      x: x + w - 2 - enter.length, y: y + 1, w: enter.length, h: 1,
-      action: () => this.ui.submitBtn?.click()
-    });
+    t.drawText(enter, x + w - 2 - enter.length, row, C.muted);
+    // Hit testing stops at the first match. Keep the field and submit
+    // regions disjoint, including the padding around the touch label.
+    const submitWidth = Math.max(enter.length + 2, this._touch ? Math.ceil(44 / t.cellW) : 0);
+    this._regions.push({ type: 'text-input', x, y, w: w - submitWidth, h,
+      action: () => this.ui.textInput?.focus() });
+    this._regions.push({ type: 'submit', x: x + w - submitWidth, y, w: submitWidth, h,
+      action: () => this.ui.submitBtn?.click() });
   }
 
   _drawFooter(t, C, y, cols) {
@@ -786,14 +819,37 @@ export class GridView {
 
     // Tap row: the only route to Status and Glossary on a narrow grid, so it
     // is drawn last and claims the spacer row above it for a fatter target.
+    const buttons = this._actionButtons();
+    const totalWidth = buttons.reduce((sum, btn) => sum + btn.label.length + 3, 0);
+    if (totalWidth > cols - 1) {
+      // Keep every action available even when the header also truncates.
+      const remaining = [...buttons];
+      buttons.length = 0;
+      let space = cols - 1 - '[More] '.length;
+      while (remaining.length && remaining[0].label.length + 3 <= space) {
+        space -= remaining[0].label.length + 3;
+        buttons.push(remaining.shift());
+      }
+      buttons.push({
+        label: 'More',
+        click: () => this.ui.showModal({
+          title: 'Game menu',
+          content: 'Choose a tool or return to your run.',
+          actions: [
+            ...remaining.map((btn) => ({ label: btn.label, onClick: btn.click })),
+            { label: 'Close' }
+          ]
+        })
+      });
+    }
     let x = 1;
-    for (const btn of this._actionButtons()) {
+    for (const btn of buttons) {
       const width = btn.label.length + 2;
       if (x + width > cols - 1) break;
       t.drawText('[', x, y, C.dim);
       t.drawText(btn.label, x + 1, y, C.text);
       t.drawText(']', x + width - 1, y, C.dim);
-      this._regions.push({ x, y: y - 1, w: width, h: 2, action: btn.click });
+      this._regions.push({ type: 'tool', label: btn.label, x, y: y - 1, w: width, h: 2, action: btn.click });
       x += width + 1;
     }
   }

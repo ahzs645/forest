@@ -19,6 +19,14 @@ function truncateAtWord(text, limit) {
  * Input handling mixin
  */
 export const InputMixin = {
+  async confirmEndDay() {
+    const choice = await this.promptChoice('You still have today’s action. Finish without using it?', [
+      { label: 'Keep working', value: 'work' },
+      { label: 'End the day', value: 'end' }
+    ]);
+    return choice.value === 'end';
+  },
+
   /**
    * Prompt for text input
    * @param {string} prompt - Prompt message

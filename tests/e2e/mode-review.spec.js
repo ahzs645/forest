@@ -19,7 +19,9 @@ async function startExpedition(page, role, seed) {
   await page.click('#role-continue-btn');
   await page.locator('.area-item').first().click();
   await page.click('#area-continue-btn');
-  await page.locator('#choices button').filter({ hasText: role.difficulty }).click();
+  const difficulty = page.locator('#choices button').filter({ hasText: role.difficulty });
+  if (await page.locator('#grid-canvas').isVisible()) await difficulty.press('Enter');
+  else await difficulty.click();
   await expect(page.locator('#choices button').first()).toBeVisible();
 }
 
@@ -161,3 +163,86 @@ for (const device of ['desktop', 'phone']) {
     });
   });
 }
+
+test('Crisis Command leaves an existing Seasonal Strategy save intact', async ({ page }) => {
+  await page.goto('/');
+  await page.click('#tui-mode-btn');
+  await page.fill('#text-input', 'Sitka');
+  await page.click('#submit-btn');
+  const first = page.locator('#choices button').first();
+  await first.click();
+  await first.click();
+  await expect(page.locator('#mission-panel')).toContainText('Progress');
+  const save = () => page.evaluate(() => localStorage.getItem('bc-forestry-trail/seasonal-run/v1'));
+  const parked = await save();
+  expect(JSON.parse(parked).companyName).toBe('Sitka');
+
+  await page.goto('/?experimental=1');
+  await page.click('#crisis-mode-btn');
+  await expect(page.locator('.tui-field-main')).toContainText('Pine Beetle');
+  await page.keyboard.press('Control+c');
+  await expect(page.locator('.tui-field-main')).toContainText('Pine Beetle');
+  expect(await save()).toBe(parked);
+  const choice = page.locator('.tui-options button').first();
+  for (let phase = 0; phase < 4; phase++) await choice.click();
+  await expect(page.locator('.tui-field-main')).toContainText('Crisis Debrief');
+  expect(await save()).toBe(parked);
+  await choice.click();
+  await expect(page.locator('.tui-field-main')).toContainText('Resume your seasonal run?');
+  expect(await save()).toBe(parked);
+  await choice.click();
+  await expect(page.locator('.tui-main')).toContainText('Sitka');
+});
+
+for (const mode of ['classic', 'modern', 'grid']) {
+  test(`${mode} phone status blocks actions until closed`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.addInitScript((display) => localStorage.setItem('bcForestry_displayMode', display), mode);
+    await startExpedition(page, roles[0], 4242);
+    const options = page.locator('#choices button');
+    const initial = await options.allTextContents();
+    if (mode === 'modern') await page.click('#modern-status-btn');
+    else await page.keyboard.press('s');
+    await expect(page.locator('#panel-content')).toBeFocused();
+    if (mode !== 'grid') await expect(page.locator('#side-panel')).toBeInViewport();
+    await page.keyboard.press('1');
+    await page.keyboard.press('Enter');
+    await expect(options).toHaveText(initial);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#side-panel')).not.toHaveClass(/open/);
+    await expect(page.locator('#modal')).toBeHidden();
+    await page.keyboard.press('1');
+    await expect(options).not.toHaveText(initial);
+  });
+}
+
+test('modern strategy opens on the briefing instead of stale expedition stats', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.addInitScript(() => localStorage.setItem('bcForestry_displayMode', 'modern'));
+  await page.goto('/?mode=seasonal');
+  await page.fill('#text-input', 'Spruce');
+  await page.click('#submit-btn');
+  await page.locator('#choices button').first().click();
+  await page.locator('#choices button').first().click();
+  await expect(page.locator('#modern-stats-row')).toBeHidden();
+  await expect(page.locator('#terminal .term-header')).toBeInViewport();
+  await page.click('#modern-status-btn');
+  await expect(page.locator('#mission-panel')).toContainText('Compliance');
+  await page.click('#close-panel');
+  await expect(page.locator('#modern-status-btn')).toBeFocused();
+});
+
+test('Crisis keyboard controls respect focus and leave the underlying decision alone', async ({ page }) => {
+  await page.goto('/tui.html?mode=crisis-command');
+  const options = page.locator('.tui-options button');
+  await expect(options.nth(1)).toContainText('Dispatch survey crew');
+  await options.nth(1).focus();
+  await page.keyboard.press('s');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('1');
+  await page.keyboard.press('Escape');
+  await expect(options.nth(1)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(options.first()).toContainText('Use old spur');
+  await expect(page.locator('.tui-field-main')).toContainText(/survey/i);
+});

@@ -187,7 +187,7 @@
             </div>
 
             <div class="area-grid">
-              <div id="area-list" class="area-list" role="list"></div>
+              <div id="area-list" class="area-list" role="group" aria-label="Operating areas"></div>
               <div class="area-detail" id="area-detail"></div>
             </div>
 
@@ -227,6 +227,7 @@
             <span class="status-dot"></span>
             <span>SYSTEM ONLINE</span>
           </div>
+          <button id="modern-status-btn" class="modern-settings-btn" type="button" aria-controls="side-panel">Status</button>
           <button id="modern-settings-btn" class="modern-settings-btn" type="button" aria-label="Settings">≡</button>
         </div>
       </header>
@@ -326,6 +327,7 @@
         </header>
 
         <!-- Status display area (adapts between modes) -->
+        <div id="save-warning" role="alert" hidden>Autosave failed. Progress may be lost.</div>
         <div id="status-area" class="status-area">
           <!-- Classic: Status bar -->
           <div id="status-bar" class="status-bar">
@@ -377,7 +379,7 @@
             <span class="window-sysbox">[■]</span>
             <span class="terminal-file-path" id="terminal-file-path">/VAR/LOG/SYSTEM.LOG</span>
           </div>
-          <div id="terminal" class="terminal" role="log" aria-live="polite"></div>
+          <div id="terminal" class="terminal" role="log" tabindex="0" aria-label="Field log" aria-live="polite"></div>
         </div>
 
         <!-- Compact mission strip (mobile only; desktop shows the dashboard) -->
@@ -418,7 +420,7 @@
           <h2 class="panel-title">STATUS REPORT</h2>
           <button id="close-panel" class="close-btn" type="button" aria-label="Close panel">[X]</button>
         </div>
-        <div id="panel-content" class="panel-content">
+        <div id="panel-content" class="panel-content" tabindex="0" role="region" aria-label="Status details">
           <!-- Field radio: ambient/action ASCII animations (js/ui/radio.js) -->
           <section class="panel-section" id="radio-section" hidden>
             <h3 class="section-title">FIELD RADIO</h3>

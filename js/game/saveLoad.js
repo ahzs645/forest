@@ -187,20 +187,20 @@ export function readActiveRun() {
   return { status: 'ok', journey: slot.data.journey };
 }
 
-/**
- * Persist the active run. Quietly does nothing when storage is unavailable.
- * @param {Object} journey - Journey state
- */
-export function saveActiveRun(journey) {
-  if (!journey) return;
+// Report write failures to the caller. Play can continue without storage,
+// but the leave dialog must never promise a checkpoint that was not written.
+export function writeCheckpoint(store, key, data) {
+  if (!store) return false;
   try {
-    storage()?.setItem(ACTIVE_RUN_KEY, JSON.stringify({
-      version: 1,
-      journey,
-    }));
+    store.setItem(key, JSON.stringify(data));
+    return true;
   } catch {
-    // Private mode / quota — the game plays on without persistence.
+    return false;
   }
+}
+
+export function saveActiveRun(journey) {
+  return Boolean(journey) && writeCheckpoint(storage(), ACTIVE_RUN_KEY, { version: 1, journey });
 }
 
 /**
@@ -232,9 +232,7 @@ export function readCampaignSave() {
 }
 
 export function saveCampaignState(state) {
-  try {
-    storage()?.setItem(CAMPAIGN_SAVE_KEY, JSON.stringify(state));
-  } catch { /* storage full/unavailable: play on without persistence */ }
+  return writeCheckpoint(storage(), CAMPAIGN_SAVE_KEY, state);
 }
 
 export function clearCampaignSave() {

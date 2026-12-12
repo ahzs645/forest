@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import type { ScrollBoxRenderable } from "@opentui/core";
 import { SEASONS } from "../js/engine.js";
 import { C } from "./palette";
 import type { ContentData, NoticeData } from "./types";
@@ -32,7 +33,7 @@ export function Header() {
 }
 
 // ── Dashboard ────────────────────────────────────────
-export function Dashboard({ gameState }: { gameState: any }) {
+export function Dashboard({ gameState, compact }: { gameState: any; compact: boolean }) {
   return (
     <box
       style={{
@@ -46,14 +47,14 @@ export function Dashboard({ gameState }: { gameState: any }) {
       borderColor={C.dashBorder}
       title={" Dashboard "}
     >
-      {gameState ? <DashboardStats gs={gameState} /> : (
+      {gameState ? <DashboardStats gs={gameState} compact={compact} /> : (
         <text content="Awaiting game start..." style={{ fg: C.dim }} />
       )}
     </box>
   );
 }
 
-function DashboardStats({ gs }: { gs: any }) {
+function DashboardStats({ gs, compact }: { gs: any; compact: boolean }) {
   const isCrisis = gs.gameMode === "crisis-command";
   const season = isCrisis
     ? gs.crisis?.currentPhase
@@ -74,15 +75,15 @@ function DashboardStats({ gs }: { gs: any }) {
       <text content={`Budget:        ${gs.metrics.budget}`} style={{ fg: C.red }} />
       <text content="" />
       <text content="Company" style={{ fg: C.white, bold: true }} />
-      <text content={gs.companyName} style={{ fg: C.dim }} />
-      {gs.modeLabel ? (
+      <text content={gs.companyName} style={{ fg: C.dim, wrapMode: "none", truncate: true }} />
+      {!compact && gs.modeLabel ? (
         <>
           <text content="" />
           <text content="Mode" style={{ fg: C.white, bold: true }} />
           <text content={gs.modeLabel} style={{ fg: C.dim }} />
         </>
       ) : null}
-      {gs.crisis?.title ? (
+      {!compact && gs.crisis?.title ? (
         <>
           <text content="" />
           <text content="Incident" style={{ fg: C.white, bold: true }} />
@@ -121,29 +122,28 @@ function AmbientArt({ sequence }: { sequence: ArtSequence }) {
 export function FieldRadio({
   children,
   art,
+  scrollRef,
 }: {
   children: React.ReactNode;
+  scrollRef: React.RefObject<ScrollBoxRenderable | null>;
   art: ArtSequence | null;
 }) {
   return (
     <box
-      style={{ flexGrow: 1, flexDirection: "row" }}
+      style={{ flexGrow: 1, minHeight: 0, flexDirection: "row" }}
       border={true}
       borderStyle="single"
       borderColor={C.fieldBorder}
-      title={" Field Radio "}
+      title={" Field Radio (PgUp / PgDn) "}
     >
-      <box
-        style={{
-          flexGrow: 1,
-          paddingLeft: 1,
-          paddingRight: 1,
-          overflow: "hidden",
-          flexDirection: "column",
-        }}
+      <scrollbox
+        ref={scrollRef}
+        scrollX={false}
+        style={{ flexGrow: 1, minWidth: 0 }}
+        contentOptions={{ paddingLeft: 1, paddingRight: 1, flexDirection: "column" }}
       >
         {children}
-      </box>
+      </scrollbox>
 
       {art ? (
         <box style={{ width: 25, paddingLeft: 1, paddingTop: 1 }}>
@@ -166,7 +166,7 @@ export function OptionsPanel({
   return (
     <box
       style={{
-        height: options.length + 2,
+        flexShrink: 0,
         paddingLeft: 1,
         flexDirection: "column",
       }}
@@ -310,6 +310,8 @@ export function ContentView({ data }: { data: ContentData }) {
     : C.cyan;
 
   switch (data.type) {
+    case "confirm":
+    case "resume":
     case "message":
       return (
         <>

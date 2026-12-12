@@ -20,15 +20,7 @@
 /** Substantive actions available per day. */
 export const ACTIONS_PER_DAY = 1;
 
-/**
- * How many free look-ups a day tolerates before it closes itself.
- *
- * A day loop runs until its action is spent, and free choices — the map, the
- * briefing, a blocked action that only prints why it is blocked — deliberately
- * leave it unspent. Without a ceiling, a menu where every reachable option is
- * free spins forever. Twelve is far past any real use of the reference
- * material, so hitting it means the day has nothing left to offer.
- */
+// Ask before ending an idle shift. Noninteractive simulations still need a finite loop.
 export const FREE_LOOKUPS_PER_DAY = 12;
 
 /**
@@ -71,22 +63,15 @@ export function dayIsSpent(journey) {
   return remaining <= 0;
 }
 
-/**
- * Guard a day loop against menus made entirely of free choices.
- *
- * Call once per pass through a mode's day loop, after the chosen action has
- * resolved. Returns true when the day has been closed out — either because
- * the action was spent normally, or because FREE_LOOKUPS_PER_DAY free choices
- * went by without one, which means there was nothing left to do today.
- * @param {Object} journey
- * @param {{count: number}} tally - per-day free-choice counter
- * @param {Object} [ui] - written to when the guard closes the day
- * @returns {boolean} whether the day is over
- */
-export function settleDayPass(journey, tally, ui = null) {
+/** Return true when work or an explicit decision has closed the day. */
+export async function settleDayPass(journey, tally, ui = null) {
   if (dayIsSpent(journey)) return true;
   tally.count = (tally.count || 0) + 1;
   if (tally.count < FREE_LOOKUPS_PER_DAY) return false;
+  if (ui?.confirmEndDay && !await ui.confirmEndDay()) {
+    tally.count = 0;
+    return false;
+  }
   spendDay(journey);
   ui?.write?.('The light goes before the work does. Whatever was left is tomorrow\'s.', 'term-dim');
   return true;

@@ -932,3 +932,29 @@ test('the option hint names goodwill on a desk file and capital only in the boar
   assert.match(formatEventForDisplay(event, 'permitting').options[0].hint, /-6 goodwill/);
   assert.match(formatEventForDisplay(event, 'manager').options[0].hint, /-6 capital/);
 });
+
+test('a brief desk outcome can stay with the work menu while a full day retains its acknowledgement', async () => {
+  const journey = createJourney({ roleId: 'planner', areaId: 'fraser-plateau' });
+  const prompts = [];
+  const ui = {
+    write() {}, writeHeader() {},
+    async promptChoice(prompt, options) {
+      prompts.push(options[0].label);
+      return options[0];
+    }
+  };
+  const event = {
+    id: 'desk-reply', title: 'District call', description: 'Answer the phone.',
+    type: 'social', severity: 'minor',
+    options: [{ label: 'Answer', outcome: 'The district agrees.', effects: {} }]
+  };
+  const outcomes = [];
+  const frame = { showWithWork: lines => { outcomes.push(...lines); return true; } };
+  await handleEvent({ journey, ui }, event, frame);
+  assert.equal(prompts.length, 1);
+  assert.ok(outcomes.includes('The district agrees.'));
+  event.options[0].spendsDay = true;
+  await handleEvent({ journey, ui }, event, frame);
+  assert.equal(prompts.length, 3);
+  assert.equal(prompts.at(-1), 'Acknowledge outcome and continue');
+});

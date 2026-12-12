@@ -787,6 +787,7 @@ async function runOperatingPlan(game) {
   if (cfo) ui.write(`${cfo.name} (CFO) notes that ${area.gaps}, and the overhead does not move.`);
   ui.write('');
 
+  ui.write('Choose how to run the year. Compare each plan with your annual allowable cut (AAC) and cash reserves. The board checks both every quarter.', 'term-stakes term-anchor');
   const postureOptions = OPERATING_POSTURES.map((posture) => ({
     label: posture.name,
     value: posture.id,

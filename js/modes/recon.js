@@ -737,7 +737,7 @@ async function runFieldDay(game) {
         logReconAction(journey, `Set aside: ${situation.title}`, 'Kept the shift for the crew\'s own work');
       }
       ui.updateAllStatus(journey);
-      settleDayPass(journey, freeChoices, ui);
+      await settleDayPass(journey, freeChoices, ui);
       continue;
     }
 
@@ -927,6 +927,7 @@ async function runFieldDay(game) {
       dayHeader: buildReconDayHeader(journey),
       statusLine: buildReconStatusLine(journey),
       label: 'QUIET SHIFT',
+      guide: journey.day === 1 && freeChoices.count === 0 ? 'Move on to the next stop. Travel uses a shift. At each block, choose Work the block twice to check boundaries and values.' : null,
       title: buildQuietShiftTitle(journey),
       body: buildQuietShiftBody(journey),
       context: buildReconContextLines(journey),
@@ -979,7 +980,6 @@ async function runFieldDay(game) {
       if (leg.gameOver) return;
       hasTraveled = true;
       dayResolved = true;
-      await acknowledgeActionResult(ui);
     } else if (actionId === 'set_tempo') {
       await handleSetTempo(ui, journey);
     } else if (actionId === 'ground_truth') {
@@ -1091,11 +1091,13 @@ async function runFieldDay(game) {
       report_route_constraint: 'Route report',
       detour_route_constraint: 'Route detour'
     };
-    if (acknowledgedActions[actionId]) {
+    // The next-shift button also acknowledges routine results. Only
+    // pause separately if another decision would replace them first.
+    if ((acknowledgedActions[actionId] || actionId === 'travel') && (!dayIsSpent(journey) || pendingEvent)) {
       await acknowledgeActionResult(ui);
     }
 
-    settleDayPass(journey, freeChoices, ui);
+    await settleDayPass(journey, freeChoices, ui);
 
   }
 
@@ -1147,6 +1149,7 @@ async function runFieldDay(game) {
   const nextBlock = journey.blocks[journey.currentBlockIndex];
   await ui.promptChoice('', [{
     label: `Begin Shift ${journey.day + 1} at ${nextBlock?.name || 'Unknown'}`,
+    presentation: 'continue',
     value: 'next'
   }]);
   journey.activeReconShift = null;
@@ -1563,10 +1566,10 @@ async function runReconTravelLeg(game, { currentBlock, shiftState, pendingEvent 
     });
   }
 
-  ui.writeHeader('TRAVEL RESULTS');
+  ui.write('TRAVEL RESULTS', 'term-header term-anchor');
   writeFieldMessages(ui, result.messages);
   // The panel has to agree with the results on screen, not catch up after
-  // the next Continue.
+  // the next shift.
   ui.updateAllStatus(journey);
   updateReconMissionStatus(ui, journey);
   shiftState.hasTraveled = true;
@@ -2261,7 +2264,7 @@ function handleLayoutShift(ui, journey, block) {
   intel.lastLayoutDay = journey.day;
 
   const layout = getReconLayoutProfile(block);
-  ui.writeHeader('BOUNDARY SHIFT');
+  ui.write('BOUNDARY SHIFT', 'term-header term-anchor');
   const rolls = Math.min(FLAGGING_PER_BLOCK, Number(journey.resources.flaggingTape) || 0);
   if (Number.isFinite(journey.resources.flaggingTape)) {
     journey.resources.flaggingTape = Math.max(0, journey.resources.flaggingTape - FLAGGING_PER_BLOCK);
@@ -2299,7 +2302,7 @@ function handleValuesSweep(ui, journey, block) {
   intel.valuesSwept = true;
   intel.lastValuesDay = journey.day;
 
-  ui.writeHeader('WTP, WILDLIFE & CH SWEEP');
+  ui.write('WTP, WILDLIFE & CH SWEEP', 'term-header term-anchor');
   if (!sweep.needed) {
     ui.write('A waypoint, not a block. Nothing to sweep here beyond the road notes.');
     return;
@@ -2451,7 +2454,7 @@ function handleFieldNotebook(ui, journey) {
   }
 
   journey.resources.fuel -= NOTEBOOK_FUEL_L;
-  ui.writeHeader('RETURN FIELD VISIT');
+  ui.write('RETURN FIELD VISIT', 'term-header term-anchor');
   ui.write(`The crew revisits ${target.block.name}, then returns to camp. Fuel used: ${NOTEBOOK_FUEL_L} L.`);
   chargeCondemnedCrossings(ui, journey, journey.blocks.indexOf(target.block));
   if (!target.intel.layoutWalked) {

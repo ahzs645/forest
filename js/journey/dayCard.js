@@ -83,6 +83,8 @@ export const DAY_CARD_CONTEXT = Symbol('day-card-context');
  *   is a legal or ethical call ("SHORTCUT · OFF THE BOOKS")
  * @param {string[]} [card.stakes] - what each outcome costs, under the body
  * @param {string} [card.label] - small dim line above the title ("RADIO CHECK")
+ * @param {string[]} [card.outcome] - brief response kept with the work menu
+ * @param {string} [card.guide] - opening instructions for the role
  * @param {string} card.title
  * @param {string} [card.body]
  * @param {string} [card.whyNow] - why this is landing today
@@ -121,9 +123,13 @@ export async function presentDayCard(ui, card = {}) {
     // Every other card anchors on its first line too: a short log (Modern
     // under the Trail View, a phone) opened on the tail of the event with its
     // name scrolled away.
-    else if (card.label) ui.write(card.label, 'term-dim term-anchor');
-    if (card.title && !card.marker && !card.label) ui.write(card.title, 'term-header term-anchor');
+    else if (card.outcome?.length) {
+      ui.write('OUTCOME · WORK CONTINUES', 'term-header term-anchor');
+      for (const message of card.outcome) ui.write(message);
+    } else if (card.label) ui.write(card.label, 'term-dim term-anchor');
+    if (card.title && !card.marker && !card.label && !card.outcome?.length) ui.write(card.title, 'term-header term-anchor');
     else if (card.title) ui.writeHeader(card.title);
+    if (card.guide) ui.write(card.guide, 'term-stakes');
     if (card.body) ui.write(card.body);
     const stakes = (card.stakes || []).filter(Boolean);
     for (const line of stakes) ui.write(line, 'term-stakes');

@@ -25,6 +25,8 @@ import { getOptionShortfall, formatShortfall } from '../../events/affordability.
  * @param {string[]} [frame.context] - free background behind "More context"
  * @param {Function} [frame.onResolved] - called once the chosen option's
  *   effects are applied, before the outcome is acknowledged
+ * @param {Function} [frame.showWithWork] - accept a short outcome for the
+ *   next work menu. Return false if the desk is about to close instead.
  * @param {Array} [frame.extraOptions] - mode-supplied ways out of the situation
  *   that are not authored event options (recon's "leave it and keep moving").
  *   Their values must not be numbers, which is how they are told apart from
@@ -102,6 +104,15 @@ export async function handleEvent(game, event, frame = {}) {
   frame.onResolved?.({ spendsDay, setAside: false });
   ui.updateAllStatus?.(journey);
   frame.onRender?.();
+
+  // Keep short desk replies together with the day's next decision.
+  // Never put a shortcut, major incident or terminal outcome behind a menu.
+  if (!spendsDay && !card.marker && !event.heldInCamp && !selectedOption.gameOver
+    && !game.gameOver && !journey.isGameOver && ['minor', 'moderate'].includes(event.severity)
+    && result.messages.length && result.messages.join(' ').length <= 220
+    && frame.showWithWork?.(result.messages)) {
+    return { resolved: true, option: selectedOption, spendsDay };
+  }
 
   ui.write('');
   ui.writeHeader('OUTCOME');

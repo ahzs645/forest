@@ -222,6 +222,8 @@ export class TerminalUI {
       this.statusBtn.addEventListener('click', () => this.togglePanel());
     }
 
+    document.getElementById('modern-status-btn')?.addEventListener('click', () => this.togglePanel());
+
     if (this.closePanel) {
       this.closePanel.addEventListener('click', () => this.closeStatusPanel());
     }
@@ -311,6 +313,29 @@ export class TerminalUI {
       // Shift stays allowed since '?' needs it.
       const canUseGameplayShortcuts = !(e.ctrlKey || e.metaKey || e.altKey)
         && this._canUseGameplayShortcuts();
+
+      if (!this.isModalOpen() && this.isStatusOverlayOpen()) {
+        // A number or Enter must never spend a move behind the report.
+        if (e.key === 'Escape' || (canUseGameplayShortcuts && e.key === 's')) {
+          e.preventDefault();
+          this.closeStatusPanel();
+        } else if (e.key === 'Tab') {
+          e.preventDefault();
+          const content = this.sidePanel.querySelector('#panel-content');
+          const next = document.activeElement === content && this.closePanel?.getClientRects().length
+            ? this.closePanel : content;
+          next?.focus({ preventScroll: true });
+        } else if (e.key === 'Enter' && document.activeElement !== this.closePanel) {
+          e.preventDefault();
+        }
+        return;
+      }
+
+      if (this.gridView?.enabled && canUseGameplayShortcuts && ['PageUp', 'PageDown'].includes(e.key)) {
+        e.preventDefault();
+        this.gridView.pageLog(e.key === 'PageUp' ? 1 : -1);
+        return;
+      }
 
       // Number keys for choices (works in both classic and modern mode).
       // 1-9 map directly; 0 is the accelerator for a 10th option so menus that

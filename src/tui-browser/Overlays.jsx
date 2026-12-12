@@ -182,7 +182,7 @@ export function Overlay({ kind, gameState, status, onClose }) {
             Close · Esc
           </button>
         </div>
-        <div className="tui-overlay-body">{body}</div>
+        <div className="tui-overlay-body" tabIndex={0}>{body}</div>
       </section>
     </div>
   );

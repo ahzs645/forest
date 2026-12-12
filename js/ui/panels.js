@@ -126,9 +126,12 @@ export const PanelsMixin = {
       const v = status.meter && Number.isFinite(status.meter.value)
         ? Math.max(0, Math.min(100, Math.round(status.meter.value)))
         : null;
+      const days = status.facts?.find(fact => fact.label === 'Days left')?.value;
+      const time = days === '0' ? 'Final day' : days ? `${days}d left` : '';
       const meterHtml = v === null ? '' : `
         <span class="strip-meter">${progressBar(v, 6, false)}</span>
-        <span class="strip-meter-text">${escapeHtml(status.meter.text || `${v}%`)}</span>
+        <span class="strip-meter-text">${escapeHtml(status.meter.label || 'Progress')} ${escapeHtml(status.meter.text || `${v}%`)}</span>
+        ${time ? `<span class="strip-time">${escapeHtml(time)}</span>` : ''}
       `;
       const objective = status.objective || status.guidance || '';
       this.missionStrip.innerHTML = `${meterHtml}<span class="strip-objective">${escapeHtml(objective)}</span>`;
@@ -393,6 +396,7 @@ export const PanelsMixin = {
    * Open the status panel
    */
   openStatusPanel() {
+    this._statusReturnFocus = document.activeElement;
     if (this.sidePanel) {
       this.sidePanel.classList.add('open');
     }
@@ -400,6 +404,13 @@ export const PanelsMixin = {
       this.panelBackdrop.hidden = false;
     }
     this._isPanelOpen = true;
+    this.sidePanel?.querySelector('#panel-content')?.focus({ preventScroll: true });
+  },
+
+  isStatusOverlayOpen() {
+    if (!this._isPanelOpen || !this.sidePanel) return false;
+    if (this.gridView?.enabled) return this.gridView.usesStatusOverlay();
+    return getComputedStyle(this.sidePanel).position === 'fixed';
   },
 
   /**
@@ -413,6 +424,10 @@ export const PanelsMixin = {
       this.panelBackdrop.hidden = true;
     }
     this._isPanelOpen = false;
+    if (this._statusReturnFocus?.isConnected && this.sidePanel?.contains(document.activeElement)) {
+      this._statusReturnFocus.focus({ preventScroll: true });
+    }
+    this._statusReturnFocus = null;
   },
 
   /**

@@ -48,7 +48,12 @@ export class TrailView {
     this.progress = this.root.querySelector('.trail-progress');
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)');
     this.paused = this.reduced.matches;
-    this.collapsed = window.innerHeight < 600;
+    this.compact = matchMedia('(max-height: 599px), (max-width: 600px) and (max-height: 760px)');
+    this.collapsed = this.compact.matches;
+    this.compact.addEventListener('change', () => {
+      this.collapsed = this.compact.matches;
+      this.sync();
+    });
     this.tick = 0;
     this.motion.addEventListener('click', () => {
       this.paused = !this.paused; this.sync();

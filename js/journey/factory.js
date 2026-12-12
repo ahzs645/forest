@@ -159,6 +159,9 @@ function applyCampaignScale(journey, journeyType) {
       // permits fell in four days — no season in that. Twelve permits over
       // twenty days is the same shape as the full-length file, condensed.
       journey.permits.target = 12;
+      // Seven files already have clocks running. Only the remainder
+      // belongs in the unfiled backlog, before any fall holds.
+      journey.permits.backlog = journey.permits.target - journey.permits.submitted - journey.permits.inReview;
       journey.deadline = 20;
       journey.resources.budget = Math.round(journey.resources.budget * CAMPAIGN_BUDGET_SCALE);
       return journey;
@@ -562,9 +565,9 @@ export function createPermittingJourney(options = {}) {
     season: createSeasonState(effectiveRoleId),
     scrutiny: 38,
     day: 1,
-    // Fifteen permits in seventeen days: a clean desk that files as it
-    // drafts lands most seasons, and one the district is watching does not.
-    deadline: 17,
+    // Fraser Plateau's longer files left even clean desks one decision
+    // short. Allow two extra review days there in standalone expeditions.
+    deadline: effectiveAreaId === 'fraser-plateau' ? 19 : 17,
     actionsRemaining: ACTIONS_PER_DAY,
     currentPhase: "planning",
 
