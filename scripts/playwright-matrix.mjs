@@ -1,4 +1,5 @@
 import { chromium } from '@playwright/test';
+import { readGameText, normalizeChoiceLabel, expeditionOutcome, extractElapsedDays } from '../tests/e2e/expedition.helpers.js';
 
 const ROLE_RUNS = [
   { name: 'planner', roleIndex: 0, areaIndex: 0, seed: 1001 },
@@ -19,15 +20,6 @@ const ROLE_FILTER = process.env.MATRIX_ROLE || '';
 const DIFFICULTY_FILTER = process.env.MATRIX_DIFFICULTY || '';
 const VERBOSE = process.env.MATRIX_VERBOSE === '1';
 
-function isEndScreen(text) {
-  return text.includes('EXPEDITION SUCCESSFUL') || text.includes('EXPEDITION FAILED');
-}
-
-function extractElapsedDays(text) {
-  const match = text.match(/(?:Days Elapsed|Days Used|Shifts Elapsed):\s*(\d+)/);
-  return match ? Number(match[1]) : 0;
-}
-
 function extractResource(text, label) {
   const match = text.match(new RegExp(`${escapeRegExp(label)}:\\s*(\\d+)`));
   return match ? Number(match[1]) : Number.POSITIVE_INFINITY;
@@ -39,10 +31,6 @@ function extractPair(text, label) {
     current: match ? Number(match[1]) : 0,
     total: match ? Number(match[2]) : 0
   };
-}
-
-function normalizeChoiceLabel(label) {
-  return String(label || '').replace(/^\[\d+\]\s*/, '').trim();
 }
 
 function findFirstMatching(labels, priorities) {
@@ -321,8 +309,8 @@ function getRecommendedActionLabel(terminalText) {
 
 async function autoPlayToEnd(page, strategyName, maxSteps = 360) {
   for (let step = 0; step < maxSteps; step++) {
-    const terminalText = await page.locator('#terminal').innerText();
-    if (isEndScreen(terminalText)) {
+    const terminalText = await readGameText(page);
+    if (expeditionOutcome(terminalText)) {
       return { ended: true, steps: step, terminalText };
     }
 
@@ -341,11 +329,11 @@ async function autoPlayToEnd(page, strategyName, maxSteps = 360) {
       nodes.map((node) => node.innerText.replace(/\s+/g, ' ').trim())
     );
 
-    if (labels.length === 1 && labels[0].includes('New Expedition')) {
+    if (labels.length === 1 && labels[0].includes('Return to District Office')) {
       return {
         ended: true,
         steps: step,
-        terminalText: await page.locator('#terminal').innerText()
+        terminalText: await readGameText(page)
       };
     }
 
@@ -356,7 +344,7 @@ async function autoPlayToEnd(page, strategyName, maxSteps = 360) {
   return {
     ended: false,
     steps: maxSteps,
-    terminalText: await page.locator('#terminal').innerText(),
+    terminalText: await readGameText(page),
     finalLabels: await page.locator('#choices button').evaluateAll((nodes) =>
       nodes.map((node) => node.innerText.replace(/\s+/g, ' ').trim())
     )
@@ -372,7 +360,7 @@ function summarizeResult(result) {
   return {
     role: result.role,
     difficulty: result.difficulty,
-    outcome: text.includes('EXPEDITION SUCCESSFUL') ? 'SUCCESS' : 'FAIL',
+    outcome: expeditionOutcome(text) ?? (result.ended ? 'COMPLETE' : 'INCOMPLETE'),
     ended: result.ended,
     steps: result.steps,
     elapsed: extractElapsedDays(text),
@@ -390,7 +378,10 @@ function escapeRegExp(value) {
 }
 
 async function runMatrix() {
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
+  });
   const results = [];
 
   const rolesToRun = ROLE_FILTER ? ROLE_RUNS.filter((role) => role.name === ROLE_FILTER) : ROLE_RUNS;
@@ -449,7 +440,7 @@ for (const summary of results.map(summarizeResult)) {
   console.log([
     summary.role,
     summary.difficulty,
-    summary.outcome,
+    `outcome=${summary.outcome}`,
     `ended=${summary.ended}`,
     `steps=${summary.steps}`,
     `elapsed=${summary.elapsed}`,
