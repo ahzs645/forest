@@ -1569,6 +1569,7 @@ export class TuiGameController {
             ...playableRoles.map((role) => ({
               label: getRoleDisplayName(role),
               preview: buildRolePreview(role),
+              portrait: role.id,
             })),
             { label: CRISIS_COMMAND_LABEL, preview: "Incident command mode · live pine-beetle scenario." },
           ],
@@ -1593,6 +1594,7 @@ export class TuiGameController {
               optionDetails: OPERATING_AREAS.map((area) => ({
                 label: area.name,
                 preview: buildAreaPreview(area),
+                districtId: area.id,
               })),
             },
             OPERATING_AREAS.map((area) => area.name),

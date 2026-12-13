@@ -23,3 +23,43 @@ body[data-display-mode="classic"] {
     display: none !important;
   }
 }
+
+body[data-display-mode='classic'] {
+  .panel-header { min-height: 48px; }
+  .panel-title { color: var(--accent); }
+  .section-title, .tui-frame-top { color: var(--text); }
+  .mission-objective { font-weight: 600; }
+  .mission-meter-bar { color: var(--accent); }
+  .term-header { font-size: 1.08em; color: var(--accent); }
+  .terminal-window { margin: 10px; }
+  .action-area { margin: 0 10px 8px; }
+  .status-meter:not(.warn, .danger) { color: var(--ok); }
+
+  @media (min-width: 701px) and (min-height: 601px) {
+    .choices { max-height: min(36dvh, 410px); }
+    .trail-view:not(.is-collapsed) { flex-basis: clamp(128px, 22dvh, 230px); }
+    .status-bar { height: 36px; padding-inline: 16px; }
+    .terminal { padding-block: 10px; }
+  }
+  @media (max-width: 700px), (max-height: 500px) {
+    .terminal-window, .action-area { margin: 4px; }
+    .tui-frame { padding-inline: 10px; }
+    .choice-btn {
+      grid-template-columns: 0 20px minmax(0, 1fr) auto;
+      gap: 5px;
+      padding-inline: 3px;
+      &::before { visibility: hidden; }
+    }
+    .choice-hint { font-size: 12px; }
+  }
+}
+
+@media (max-width: 700px), (max-height: 500px) {
+  body[data-display-mode='classic'] .status-bar { display: grid; }
+}
+@media (max-width: 700px) and (min-height: 761px) {
+  body[data-display-mode='classic'] .game-screen {
+    .action-area { max-height: 43dvh; }
+    .trail-view:not(.is-collapsed) { flex-basis: 154px; }
+  }
+}

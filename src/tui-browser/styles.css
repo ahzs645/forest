@@ -1,3 +1,16 @@
+@font-face {
+  font-family: 'Plex Mono';
+  src: url('/fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Plex Mono';
+  src: url('/fonts/ibm-plex-mono-latin-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+
 html,
 body,
 #root {
@@ -10,7 +23,7 @@ body {
     radial-gradient(circle at 18% 18%, rgba(var(--tui-accent-rgb, 86, 212, 221), 0.12), transparent 28%),
     linear-gradient(135deg, var(--tui-bg-1, #182030) 0%, var(--tui-bg-2, #0c1218) 48%, var(--tui-bg-3, #132018) 100%);
   color: var(--tui-text, #c9d1d9);
-  font-family: "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-family: "Plex Mono", "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 }
 
 .tui-app-shell {
@@ -1420,9 +1433,30 @@ body {
 
 /*
  * Colour themes. The page reads the same Settings choice as the main site
- * (js/theme.js puts it on body[data-theme]); TUI dark is the fallback in
- * every var() above, so it needs no block of its own.
+ * (js/theme.js puts it on body[data-theme]).
  */
+body[data-theme='dark'] {
+  --tui-bright: #f3f3e3;
+  --tui-text: #d1dfd5;
+  --tui-muted: #a8bcb1;
+  --tui-accent: #a8e883;
+  --tui-ok: #7cd691;
+  --tui-warn: #ffc573;
+  --tui-danger: #ff887a;
+  --tui-blue: #99d9cc;
+  --tui-bg-1: #101f1a;
+  --tui-bg-2: #091411;
+  --tui-bg-3: #07100f;
+  --tui-accent-rgb: 168, 232, 131;
+  --tui-ok-rgb: 124, 214, 145;
+  --tui-warn-rgb: 255, 197, 115;
+  --tui-danger-rgb: 255, 136, 122;
+  --tui-blue-rgb: 153, 217, 204;
+  --tui-bg-rgb: 9, 20, 17;
+  --tui-band-rgb: 24, 46, 38;
+  --tui-bright-rgb: 243, 243, 227;
+}
+
 body[data-theme='green'] {
   --tui-bright: #8cff8c;
   --tui-text: #4ddb4d;

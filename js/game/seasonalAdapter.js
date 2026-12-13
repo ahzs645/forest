@@ -38,6 +38,9 @@ export function renderMetricStrip(ui, gameState = {}) {
 
   const season = gameState.currentSeasonContext?.label
     || (gameState.round ? `Season ${gameState.round}/${gameState.totalRounds || 4}` : '');
+  const scenery = gameState.currentSeasonContext?.season?.toLowerCase()
+    || ['spring', 'summer', 'fall', 'winter'][gameState.round - 1];
+  ui.showAssignment?.(gameState.area?.id, gameState.role?.id, scenery);
   const role = gameState.roleDisplayName || gameState.role?.name || '';
   const strip = gameState.objectiveStrip;
   const objective = typeof strip === 'string' ? strip : strip?.line;
@@ -280,6 +283,8 @@ export async function promptSeasonalCard(ui, contentData = {}, options = [], gam
       const detail = details[index];
       return {
         label: `${label}${riskTag(detail)}`,
+        ...(detail?.portrait && { portrait: detail.portrait }),
+        ...(detail?.districtId && { districtId: detail.districtId }),
         description: detail?.preview || detail?.description || '',
         value: index,
       };

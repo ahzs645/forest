@@ -120,7 +120,6 @@ export class TerminalUI {
     this.introStep = document.getElementById('intro-step');
     this.roleStep = document.getElementById('role-step');
     this.areaStep = document.getElementById('area-step');
-    this.initZoneDisplay = document.getElementById('init-zone-display');
     this.crewNameInput = document.getElementById('crew-name-input');
     this.introContinueBtn = document.getElementById('intro-continue-btn');
     this.roleContinueBtn = document.getElementById('role-continue-btn');
@@ -164,6 +163,9 @@ export class TerminalUI {
     this.statMoraleValue = document.getElementById('stat-morale-value');
 
     // Modern mode stats row (year / funds / eco-health / zone)
+    this.modernTimeLabel = document.getElementById('modern-time-label');
+    this.modernEcoLabel = document.getElementById('modern-eco-label');
+    this.metricEnergyLabel = document.getElementById('metric-energy-label');
     this.modernYearValue = document.getElementById('modern-year-value');
     this.modernFundsValue = document.getElementById('modern-funds-value');
     this.modernEcoValue = document.getElementById('modern-eco-value');
@@ -217,6 +219,8 @@ export class TerminalUI {
       });
     }
 
+    document.getElementById('fieldbook-help')?.addEventListener('click', () => this.showHelp());
+
     // Panel toggle
     if (this.statusBtn) {
       this.statusBtn.addEventListener('click', () => this.togglePanel());
@@ -252,7 +256,7 @@ export class TerminalUI {
       this.intelBtn.addEventListener('click', () => this.showProfessionalComplianceIntel());
     }
 
-    // Display mode and theme mid-run, from Classic and Grid (Modern has ≡)
+    // Display mode and theme mid-run from Terminal and Grid
     this.gameSettingsBtn?.addEventListener('click', () => this.showSettingsModal());
 
     if (this.complianceIntelLandingBtn) {
@@ -436,12 +440,24 @@ export class TerminalUI {
 
   // ============ Full Status Update ============
 
+  showAssignment(areaId, roleId, season) {
+    this.album?.collect(areaId);
+    for (const panel of [this.missionSection, this.metricsSidebar]) {
+      const avatar = panel?.querySelector('.portrait');
+      if (!avatar) continue;
+      avatar.hidden = !roleId;
+      avatar.dataset.role = roleId || '';
+    }
+    if (season && this.terminal) this.terminal.parentElement.dataset.season = season;
+  }
+
   /**
    * Update all status displays
    * @param {Object} journey - Journey state
    */
   updateAllStatus(journey) {
     this._currentJourney = journey || null;
+    this.showAssignment(journey.area?.id || journey.operatingArea?.id, journey.roleId || journey.role?.id);
     // Set layout for modern mode
     this.setJourneyLayout(journey.journeyType);
 

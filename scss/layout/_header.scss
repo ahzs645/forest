@@ -1,109 +1,67 @@
-// =============================================
-// Header Layout — single-row TUI status strip
-// =============================================
 @use '../abstracts' as *;
 
-.header {
+.header, .header-title, .header-actions {
   display: flex;
   align-items: center;
+  gap: 8px;
+}
+
+.header {
   justify-content: space-between;
-  height: var(--header-height);
-  padding: 0 var(--space-sm);
+  min-height: 48px;
+  padding: 0 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
-  gap: var(--space-sm);
-  overflow: hidden;
-
-  // A phone has no room for a title strip plus six labelled actions. Keep the
-  // header to one row: the ▲ pennant stands in for the title and the actions
-  // collapse to their hotkeys, so every control stays on screen and tappable
-  // instead of scrolling out of reach.
-  // Touch devices grow .header-btn to a 44px tap target, so the strip has to
-  // be tall enough to hold one rather than clipping it.
-  @include mobile-down {
-    height: auto;
-    min-height: var(--header-height);
-    flex-wrap: nowrap;
-    padding: 0 var(--space-xs);
-    gap: var(--space-xs);
-  }
+  @include mobile-down { padding: 0; }
 }
 
 .header-title {
-  font-size: var(--font-size-sm);
-  font-weight: bold;
-  letter-spacing: 1px;
-  color: var(--text-bright);
+  font-size: 14px;
+  letter-spacing: .09em;
+  color: var(--accent);
   white-space: nowrap;
-
-  // ▲ pennant before the title, in place of a logo image
-  &::before {
-    content: '▲ ';
-    color: var(--accent);
-  }
-
-  @include small-down {
-    letter-spacing: 0;
-  }
-
-  @include mobile-down {
-    flex-shrink: 0;
-
-    &::before {
-      content: '▲';
-    }
-  }
-}
-
-.header-title-text {
-  @include mobile-down {
-    display: none;
-  }
+  .pixel-badge { width: 32px; }
 }
 
 .header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-xs);
+  gap: 3px;
+  .icon { display: none; }
+  .header-btn { min-height: 32px; }
+  .header-btn-key { color: var(--accent); }
+  .header-btn:is(:hover, :focus-visible) .header-btn-key { color: inherit; }
+}
 
-  @include small-down {
-    gap: 2px;
-  }
+// Collapse shortcut hints before they crowd out the action names.
+@media (max-width: 1290px) {
+  .header-btn-key { display: none; }
+}
+@media (max-width: 1040px) {
+  .header-title-text { display: none; }
+  .header-actions { flex: 1; justify-content: space-between; gap: 0; }
+}
+@media (min-width: 701px) and (max-width: 850px) {
+  .header-title { display: none; }
+  .header { padding-inline: 3px; }
+  .header-actions .header-btn { font-size: 11px; padding-inline: 1px; }
+}
 
-  @include mobile-down {
+@include mobile-down {
+  .header-title { display: none; }
+  .header-actions {
     flex: 1;
-    flex-wrap: nowrap;
-    justify-content: space-between;
-    gap: 0;
-  }
-
-  // Sideways, the phone has width to spare — six buttons spread across 844px
-  // read as six unrelated widgets instead of one action row.
-  @include short-down {
-    justify-content: flex-end;
-    gap: var(--space-xs);
-  }
-}
-
-// On a phone the hotkey is the useless half: there's no [S] to press, and
-// [S] [G] [L] [P] [?] [R] is a row of six identical grey boxes. Drop the
-// brackets, keep the word, shrink it — six labels at 10px still clear 360px.
-.header-btn-key {
-  @include mobile-down {
-    display: none;
-  }
-}
-
-.header-btn-label {
-  @include mobile-down {
-    font-size: 10px;
-    letter-spacing: 0;
-    text-transform: uppercase;
-  }
-
-  @include xs-down {
-    font-size: 9px;
+    justify-content: center;
+    .icon { display: block; width: 17px; height: 17px; }
+    .header-btn {
+      flex: 1;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      padding: 0;
+      min-height: 46px;
+      max-width: 94px;
+      font-size: clamp(9px, 2.6vw, 12px);
+      letter-spacing: -.025em;
+    }
   }
 }

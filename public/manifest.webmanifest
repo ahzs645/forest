@@ -4,8 +4,8 @@
   "description": "An Oregon Trail-style forestry game set in operating areas across British Columbia.",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#0a0e14",
-  "theme_color": "#0a0e14",
+  "background_color": "#091411",
+  "theme_color": "#091411",
   "icons": [
     {
       "src": "icon-180.png",

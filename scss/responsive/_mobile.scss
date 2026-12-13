@@ -57,21 +57,6 @@
     white-space: nowrap;
   }
 
-  // The main-menu quick-action row can't fit three labels side by side —
-  // stack them like the rest of the menu.
-  .landing-btn-row {
-    flex-direction: column;
-    gap: 1px;
-  }
-
-  .landing-btn {
-    white-space: normal;
-
-    &.ghost {
-      justify-content: flex-start;
-    }
-  }
-
   .status-label {
     font-size: 11px;
   }
@@ -161,12 +146,6 @@
     display: none;
   }
 
-  // "INPUT: KEYBOARD_MOUSE" is a boot-screen readout for a machine that has
-  // neither.
-  .terminal-footer > span:first-child {
-    display: none;
-  }
-
   // Every control a thumb can hit clears 44px. A media query adds no
   // specificity of its own, so any component rule that sets its own
   // min-height has to leave it alone rather than be beaten here.
@@ -203,7 +182,6 @@
   }
 }
 
-.init-status-footer,
 .footer-hotkeys {
   padding-bottom: calc(var(--space-sm) + env(safe-area-inset-bottom, 0px));
 }

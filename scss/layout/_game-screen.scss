@@ -89,3 +89,48 @@
     text-overflow: ellipsis;
   }
 }
+
+// Before any crew or mission exists, centre the briefing in place of the
+// empty dashboard. A started journey or seasonal briefing restores the HUD.
+body:not([data-display-mode='grid']) .game-wrapper:has(#crew-panel .panel-placeholder):has(#mission-section[hidden]) {
+  max-width: 1080px;
+  margin: auto;
+  .side-panel:not(.open), .metrics-sidebar, .modern-stats-row, .status-area { display: none; }
+
+  @media (min-height: 680px) and (min-width: 701px) {
+    .terminal-window::before {
+      content: '';
+      display: block;
+      flex: 0 1 clamp(90px, 17dvh, 180px);
+      min-height: 0;
+      background: var(--lookout) center 38% / cover;
+      image-rendering: pixelated;
+    }
+    .terminal { flex: 1 0 118px; }
+  }
+}
+
+.game-screen .text-input { min-width: 0; }
+.game-screen .submit-btn {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-color: var(--accent);
+  border-radius: 3px;
+  padding: 8px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (min-height: 720px) and (min-width: 701px) {
+  body:not([data-display-mode='grid']) .terminal-window[data-season]:has(.trail-view[hidden]):not(:has(.term-shortcut-banner)) {
+    &::before {
+      content: '';
+      display: block;
+      flex: 0 1 clamp(88px, 15dvh, 160px);
+      min-height: 0;
+      background: var(--lookout) center 40% / cover;
+      image-rendering: pixelated;
+    }
+    .terminal { flex: 1 0 175px; }
+  }
+}

@@ -3,6 +3,7 @@
  * Handles text input and choice selection
  */
 
+import { postcard } from './fieldAlbum.js';
 import { displayMode } from '../displayMode.js';
 
 /**
@@ -163,6 +164,16 @@ export const InputMixin = {
       const tag = tagMatch ? tagMatch[1] : null;
       if (tag) labelText = labelText.replace(TAG_RE, ' ').replace(/\s{2,}/g, ' ').trim();
 
+      function addPreview(container) {
+        if (option.districtId) container.appendChild(postcard(option.districtId));
+        if (!option.portrait) return;
+        const portrait = document.createElement('span');
+        portrait.className = 'portrait';
+        portrait.dataset.role = option.portrait;
+        portrait.setAttribute('aria-hidden', 'true');
+        container.appendChild(portrait);
+      }
+
       if (option.presentation === 'continue' && options.length === 1) {
         btn.classList.add('choice-continue');
         const label = document.createElement('span');
@@ -177,6 +188,7 @@ export const InputMixin = {
         const badge = document.createElement('span');
         badge.className = shortcutKey ? 'card-kbd-badge' : 'card-kbd-badge card-kbd-badge--none';
         if (shortcutKey) badge.textContent = `KEY [${shortcutKey}]`;
+        addPreview(header);
         header.appendChild(badge);
 
         if (tag) {
@@ -188,6 +200,7 @@ export const InputMixin = {
 
         const checkbox = document.createElement('span');
         checkbox.className = 'card-checkbox';
+        checkbox.setAttribute('aria-hidden', 'true');
         checkbox.textContent = '✓';
         header.appendChild(checkbox);
         btn.appendChild(header);
@@ -217,6 +230,7 @@ export const InputMixin = {
 
         const main = document.createElement('span');
         main.className = 'choice-main';
+        addPreview(main);
 
         const label = document.createElement('span');
         label.className = 'choice-label';

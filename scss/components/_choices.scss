@@ -4,8 +4,7 @@
 @use '../abstracts' as *;
 
 // Hide modern-only elements in classic mode
-.decision-header,
-.command-input {
+.decision-header {
   display: none;
 }
 
@@ -53,16 +52,17 @@
 
 .choice-btn {
   display: grid;
-  grid-template-columns: 2ch 2ch 1fr auto;
-  column-gap: var(--space-xs);
+  grid-template-columns: 1ch 24px minmax(0, 1fr) auto;
+  column-gap: 8px;
   align-items: baseline;
   width: 100%;
   // The menu is a flex column with a capped height. Without this, a long
   // option's rows get compressed and its hint text spills into the row below.
   flex-shrink: 0;
-  padding: 3px var(--space-xs);
+  padding: 7px var(--space-xs);
   background: transparent;
-  border: none;
+  border: 1px solid transparent;
+  border-bottom-color: var(--border);
   color: var(--text);
   font-family: var(--font-mono);
   font-size: var(--font-size-base);
@@ -73,7 +73,7 @@
   &::before {
     content: '';
     grid-column: 1;
-    color: var(--accent-contrast);
+    color: var(--accent);
     font-weight: bold;
   }
 
@@ -86,23 +86,21 @@
 
   &:focus,
   &:focus-visible {
-    background: var(--accent);
+    background: var(--selection);
+    border-color: var(--accent);
     outline: none;
 
     &::before {
       content: '>';
     }
 
-    .choice-key,
-    .choice-label,
-    .choice-hint,
-    .choice-tag {
+    .choice-key {
+      background: var(--accent);
       color: var(--accent-contrast);
+      border-color: var(--accent);
     }
-
-    .choice-hint {
-      opacity: 0.8;
-    }
+    .choice-label { color: var(--accent); }
+    .choice-hint { color: var(--text); }
   }
 
   &:active {
@@ -114,12 +112,11 @@
   grid-column: 2;
   color: var(--text-dim);
   font-size: var(--font-size-sm);
-  text-align: right;
-
-  // "1" reads as a hotkey when it renders like one: 1․
-  &::after {
-    content: ' ';
-  }
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  text-align: center;
+  line-height: 1.5;
+  font-weight: 600;
 }
 
 .choice-main {

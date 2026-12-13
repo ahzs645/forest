@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-    <meta name="theme-color" content="#0a0e14" />
+    <meta name="theme-color" content="#091411" />
     <title>BC Forestry Trail — District Terminal</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-180.png" />
@@ -13,202 +13,166 @@
     <link rel="stylesheet" href="scss/main.scss" />
   </head>
   <body>
-    <!-- Landing Screen -->
+    <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="icon-library" aria-hidden="true">
+      <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m9 0h7"/></symbol>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14"/></symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24"><path d="m10 2-.8 2.6-2 .9-2.5-1L2.4 8l1.9 2v3.5l-2 2.1 2.2 3.7 2.7-.7 2 .9.7 2.5h4.2l.7-2.5 2-.9 2.7.7 2.2-3.7-2-2.1V10l1.9-2-2.3-3.5-2.5 1-2-.9L14 2Z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+      <symbol id="i-location" viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+      <symbol id="i-map" viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zm7-3v15m6-12v15"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14m0 3h.01"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 3.5 5v6c0 5 5.5 9 8.5 11 3-2 8.5-6 8.5-11V5Zm-4 9 3 3 5-5"/></symbol>
+      <symbol id="i-log" viewBox="0 0 24 24"><path d="M5 3h15v18H5zM3 7h4m-4 5h4m-4 5h4m4-9h6m-6 4h5"/></symbol>
+      <symbol id="i-restart" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></symbol>
+      <symbol id="i-stats" viewBox="0 0 24 24"><path d="M4 19h16M6 15V9m6 6V4m6 11v-4"/></symbol>
+    </svg>
+
     <div id="landing-screen" class="landing-screen">
-      <div class="terminal-frame">
-        <!-- Terminal Header -->
-        <div class="terminal-header">
-          <div class="terminal-header-left">
-            <span class="terminal-icon">►</span>
-            <span class="terminal-id">TERMINAL_ID: 88-X // STATUS: ONLINE</span>
+      <main class="terminal-frame">
+        <header class="terminal-header">
+          <div class="district-brand">
+            <span class="pixel-badge" aria-hidden="true"></span>
+            <span>District <span id="display-name">Terminal</span></span>
           </div>
-          <div class="terminal-header-right">
-            <span>MEM: 64K OK</span>
-            <span>//</span>
-            <span>BEC_ZONES: LOADED</span>
+          <div class="layout-switch" role="group" aria-label="Display mode">
+            <button type="button" data-layout="classic">
+              <svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>Terminal
+            </button>
+            <button type="button" data-layout="modern">
+              <svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>Fieldbook
+            </button>
+          </div>
+          <button type="button" class="square-control" id="settings-btn" aria-label="Settings" title="Settings">
+            <svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg>
+          </button>
+        </header>
+
+        <div class="lookout">
+          <div class="vista" aria-hidden="true"></div>
+          <button id="scenery" type="button" title="Change lookout season">
+            <span class="season-glyph" aria-hidden="true"></span>
+            <span class="scenery-name" aria-live="polite">Autumn</span>
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+          </button>
+          <div class="title-block">
+            <h1>BC Forestry<br/>Trail<span aria-hidden="true" class="title-cursor"></span></h1>
+            <div class="location">
+              <svg class="icon" aria-hidden="true"><use href="#i-location"/></svg>British Columbia, Canada
+            </div>
           </div>
         </div>
 
-        <!-- Terminal Body -->
-        <div class="terminal-body compact">
-          <!-- ASCII Logo + Title Combined -->
-          <div class="ascii-logo compact">
-            <pre class="ascii-tree">    /\
-   /  \      BC FORESTRY
-  /    \     TRAIL
- /______\    v1.0.4
-    ||</pre>
-          </div>
+        <div class="district-hub">
+          <nav class="landing-actions" aria-labelledby="menu-label">
+            <h2 class="hub-label" id="menu-label"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>Main menu</h2>
+            <div class="mode-list">
+              <button id="campaign-btn" class="landing-btn" type="button" aria-keyshortcuts="C">
+                <span class="pixel-badge mountains" aria-hidden="true"></span>
+                <span><strong>Campaign</strong>Four roles across a year in BC.</span>
+                <kbd>C</kbd>
+              </button>
+              <button id="new-game-btn" class="landing-btn" type="button" aria-keyshortcuts="N">
+                <span class="pixel-badge pack" aria-hidden="true"></span>
+                <span><strong>New Expedition</strong>Lead a crew on a single assignment.</span>
+                <kbd>N</kbd>
+              </button>
+              <button id="tui-mode-btn" class="landing-btn" type="button" aria-keyshortcuts="T">
+                <span class="pixel-badge leaf" aria-hidden="true"></span>
+                <span><strong>Seasonal Strategy</strong>Plan a year in four seasonal turns.</span>
+                <kbd>T</kbd>
+              </button>
+              <button id="crisis-mode-btn" class="landing-btn" type="button" hidden>
+                <span class="pixel-badge fire" aria-hidden="true"></span>
+                <span><strong>Crisis Command</strong>Respond to emergencies. Experimental mode.</span>
+              </button>
+              <button id="load-game-btn" class="landing-btn" type="button" aria-keyshortcuts="L">
+                <span class="pixel-badge disk" aria-hidden="true"></span>
+                <span><strong>Load Game</strong>Continue a saved game on this device.</span>
+                <kbd>L</kbd>
+              </button>
+            </div>
+          </nav>
 
-          <!-- Career Forest: every completed run plants a tree -->
+          <aside class="atlas" aria-labelledby="atlas-label">
+            <div class="atlas-header">
+              <h2 class="hub-label" id="atlas-label"><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg>Area atlas</h2>
+              <button type="button" id="field-album">
+                <svg class="icon" aria-hidden="true"><use href="#i-log"/></svg>Field album <span></span>
+              </button>
+              <span id="atlas-count"></span>
+            </div>
+            <div class="atlas-view">
+              <button type="button" id="atlas-map">
+                <span class="atlas-pin" aria-hidden="true"></span>
+                <span class="compass" aria-hidden="true">N</span>
+              </button>
+              <div class="atlas-nav">
+                <button type="button" class="square-control prev" aria-label="Previous area"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+                <button type="button" id="area-preview" aria-live="polite"><strong></strong><span></span></button>
+                <button type="button" class="square-control next" aria-label="Next area"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+              </div>
+            </div>
+          </aside>
+
+          <div class="menu-tools">
+            <div class="key-guide" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>Enter</kbd> Select</div>
+            <button type="button" id="help-landing-btn" aria-keyshortcuts="H"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>How to play <kbd>H</kbd></button>
+            <button type="button" id="compliance-intel-landing-btn" aria-keyshortcuts="P"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Compliance intel <kbd>P</kbd></button>
+          </div>
+        </div>
+        <footer class="terminal-footer">
           <div id="career-forest-block" class="career-forest-block" hidden>
             <pre id="career-forest" class="career-forest" aria-hidden="true"></pre>
             <div id="career-forest-caption" class="career-forest-caption"></div>
           </div>
-
-          <!-- System Ready -->
-          <h1 class="system-ready-title">SYSTEM READY</h1>
-
-          <!-- Welcome + System Checks Combined -->
-          <div class="welcome-checks-combined">
-            <p class="welcome-line">Welcome back to the office. You are cleared for <span class="highlight">operating areas across the province</span>.</p>
-            <p class="welcome-line dim">Your job: get the season's work done and keep the file defensible.</p>
-            <div class="system-checks-inline">
-              <span>&gt; BEC Zones...<span class="check-status ok">OK</span></span>
-              <span>&gt; Tenure layer...<span class="check-status ok">OK</span></span>
-              <span>&gt; Stumpage rates...<span class="check-status updated">UPDATED</span></span>
-              <span>&gt; District office...<span class="check-status connected blink">ONLINE</span></span>
-            </div>
-          </div>
-
-          <!-- Main Action Buttons -->
-          <div class="landing-actions compact">
-            <button id="campaign-btn" class="landing-btn primary" type="button">
-              <span class="btn-icon">&gt;</span>
-              <span class="btn-text">[C]AMPAIGN — A YEAR IN THE DISTRICT</span>
-            </button>
-            <button id="new-game-btn" class="landing-btn secondary" type="button">
-              <span class="btn-icon">&gt;</span>
-              <span class="btn-text">[N]EW EXPEDITION</span>
-            </button>
-            <button id="tui-mode-btn" class="landing-btn secondary" type="button">
-              <span class="btn-icon">&gt;</span>
-              <span class="btn-text">[T] SEASONAL STRATEGY</span>
-            </button>
-            <!-- Experimental: hidden until the core loop is solid. Opt in with
-                 ?experimental=1 or localStorage forestExperimental=1. -->
-            <button id="crisis-mode-btn" class="landing-btn secondary experimental" type="button" hidden>
-              <span class="btn-icon">&gt;</span>
-              <span class="btn-text">CRISIS COMMAND</span>
-              <span class="landing-btn-badge">EXPERIMENTAL</span>
-            </button>
-            <button id="load-game-btn" class="landing-btn secondary" type="button">
-              <span class="btn-icon">&gt;</span>
-              <span class="btn-text">[L]OAD DATA</span>
-            </button>
-            <div class="landing-btn-row">
-              <button id="compliance-intel-landing-btn" class="landing-btn ghost" type="button">
-                <span class="btn-icon">&gt;</span>
-                <span class="btn-text">[P] COMPLIANCE INTEL</span>
-              </button>
-              <button id="help-landing-btn" class="landing-btn ghost" type="button">
-                <span class="btn-icon">&gt;</span>
-                <span class="btn-text">[H]ELP</span>
-              </button>
-              <button id="settings-btn" class="landing-btn ghost" type="button">
-                <span class="btn-icon">&gt;</span>
-                <span class="btn-text">SETTINGS</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Terminal Footer -->
-        <div class="terminal-footer">
-          <span>&gt; INPUT: KEYBOARD_MOUSE</span>
-          <span>&gt; REGION: PROVINCE_WIDE</span>
-          <span class="version">v1.0.4-stable</span>
-        </div>
-      </div>
+        </footer>
+      </main>
     </div>
 
-    <!-- Init Overlay (Crew/Role/Area Selection) -->
     <div id="init-overlay" class="init-overlay" hidden>
       <div class="init-frame">
-        <!-- Terminal Window Header -->
-        <div class="init-window-header">
-          <span class="window-sysbox">[■]</span>
-          <span class="window-title">TERMINAL_01.EXE</span>
-        </div>
-
-        <!-- Intro Step -->
+        <header class="setup-header">
+          <button type="button" id="setup-back"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>Back</button>
+          <span>New expedition</span>
+          <span class="step-meter">Step <span id="step-number">1</span> / 3</span>
+        </header>
         <section id="intro-step" class="init-step active">
           <div class="init-content">
-            <div class="init-logo">
-              <span class="tree-icon">/\</span>
-              <h2 class="init-main-title">BC FORESTRY TRAIL</h2>
-            </div>
-
-            <div class="init-checks">
-              <div class="check-line">&gt; INITIALIZING BC_FORESTRY_OS... <span class="check-status ok">OK</span></div>
-              <div class="check-line">&gt; MOUNTING DRIVES... <span class="check-status ok">OK</span></div>
-              <div class="check-line">&gt; SYSTEM LOGIN &gt; ENTER CREW NAME _</div>
-            </div>
-
+            <div class="crew-vista" aria-hidden="true"></div>
+            <h2>Name your crew</h2>
+            <p>Choose a name for your expedition log. Next, pick your role and where you’ll work.</p>
             <div class="crew-input-section">
-              <label class="field-label" for="crew-name-input">CREW NAME</label>
+              <label class="field-label" for="crew-name-input">Crew name</label>
               <input id="crew-name-input" class="init-input" type="text" value="The Timber Wolves" />
             </div>
-
-            <button id="intro-continue-btn" class="init-primary full-width" type="button">
-              LOG IN <span class="btn-arrow">►</span>
-            </button>
+            <button id="intro-continue-btn" class="init-primary full-width" type="button">Choose role →</button>
           </div>
         </section>
-
-        <!-- Role Step -->
         <section id="role-step" class="init-step">
-          <div class="init-content compact">
-            <div class="init-header-compact">
-              <span class="tree-ascii">/\</span>
-              <span class="init-title-inline">BC FORESTRY TRAIL</span>
-            </div>
-
-            <div class="init-checks-compact">
-              <span>&gt; INITIALIZING BC_FORESTRY_OS... <span class="check-status ok">OK</span></span>
-              <span>&gt; MOUNTING DRIVES... <span class="check-status ok">OK</span></span>
-              <span>&gt; SYSTEM LOGIN &gt; SELECT ROLE _</span>
-            </div>
-
+          <div class="init-content">
+            <h2>Choose your role</h2>
             <div id="role-grid" class="role-grid-compact"></div>
-
-            <div class="init-footer-compact">
-              <button id="role-glossary-btn" class="init-ghost-sm" type="button">[?] Glossary</button>
-              <button id="role-intel-btn" class="init-ghost-sm" type="button">[P] Intel</button>
-              <button id="role-continue-btn" class="init-primary-sm" type="button">
-                CONFIRM ROLE <span class="btn-arrow">►</span>
-              </button>
+            <div class="init-footer-actions">
+              <button id="role-glossary-btn" class="init-ghost" type="button">Glossary</button>
+              <button id="role-intel-btn" class="init-ghost" type="button">Intel</button>
+              <button id="role-continue-btn" class="init-primary" type="button">Choose area →</button>
             </div>
           </div>
         </section>
-
-        <!-- Area Step -->
         <section id="area-step" class="init-step">
           <div class="init-content">
-            <div class="init-logo">
-              <span class="tree-icon">/\</span>
-              <h2 class="init-main-title">BC FORESTRY TRAIL</h2>
-            </div>
-
-            <div class="init-checks">
-              <div class="check-line">&gt; ROLE CONFIRMED... <span class="check-status ok">OK</span></div>
-              <div class="check-line">&gt; LOADING TERRAIN DATA... <span class="check-status ok">OK</span></div>
-              <div class="check-line">&gt; SELECT OPERATING AREA _</div>
-            </div>
-
+            <h2>Choose your operating area</h2>
             <div class="area-grid">
               <div id="area-list" class="area-list" role="group" aria-label="Operating areas"></div>
               <div class="area-detail" id="area-detail"></div>
             </div>
-
             <div class="init-footer-actions">
-              <button id="area-glossary-btn" class="init-ghost" type="button">[?] Glossary</button>
-              <button id="area-intel-btn" class="init-ghost" type="button">[P] Intel</button>
-              <button id="area-continue-btn" class="init-primary" type="button">
-                DEPLOY CREW <span class="btn-arrow">►</span>
-              </button>
+              <button id="area-glossary-btn" class="init-ghost" type="button">Glossary</button>
+              <button id="area-intel-btn" class="init-ghost" type="button">Intel</button>
+              <button id="area-continue-btn" class="init-primary" type="button">Deploy crew →</button>
             </div>
           </div>
         </section>
-
-        <!-- Init Footer -->
-        <div class="init-status-footer">
-          <span>STATUS: ONLINE</span>
-          <span>|</span>
-          <span id="init-zone-display">ZONE: ---</span>
-          <span>|</span>
-          <span class="kbd-hint">[ENTER] CONFIRM SELECTION</span>
-        </div>
       </div>
     </div>
 
@@ -216,26 +180,23 @@
       <!-- Modern mode: Header bar -->
       <header id="modern-header" class="modern-header">
         <div class="modern-header-left">
-          <span class="modern-logo-icon">/\</span>
+          <span class="pixel-badge" aria-hidden="true"></span>
           <div class="modern-title-group">
-            <span class="modern-title">BC FORESTRY TRAIL</span>
-            <span class="modern-subtitle">TERMINAL v1.0.4 // CONNECTED</span>
+            <span class="modern-title">BC Forestry Trail</span>
+            <span class="modern-subtitle">DISTRICT FIELDBOOK</span>
           </div>
         </div>
         <div class="modern-header-right">
-          <div class="system-status-badge">
-            <span class="status-dot"></span>
-            <span>SYSTEM ONLINE</span>
-          </div>
+          <button id="fieldbook-help" class="modern-settings-btn" type="button" aria-label="Help"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg></button>
           <button id="modern-status-btn" class="modern-settings-btn" type="button" aria-controls="side-panel">Status</button>
-          <button id="modern-settings-btn" class="modern-settings-btn" type="button" aria-label="Settings">≡</button>
+          <button id="modern-settings-btn" class="modern-settings-btn" type="button" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg></button>
         </div>
       </header>
 
       <!-- Modern mode: Stat cards row -->
       <div id="modern-stats-row" class="modern-stats-row">
         <div class="modern-stat-card">
-          <span class="stat-card-label">CURRENT YEAR</span>
+          <span class="stat-card-label" id="modern-time-label">SHIFT</span>
           <span class="stat-card-value" id="modern-year-value">—</span>
         </div>
         <div class="modern-stat-card">
@@ -243,7 +204,7 @@
           <span class="stat-card-value" id="modern-funds-value">—</span>
         </div>
         <div class="modern-stat-card">
-          <span class="stat-card-label">ECO-HEALTH</span>
+          <span class="stat-card-label" id="modern-eco-label">ECO-HEALTH</span>
           <div class="stat-card-progress">
             <span class="stat-card-value" id="modern-eco-value">—</span>
             <div class="stat-card-bar"><div class="stat-card-fill" id="modern-eco-fill" style="width: 0%"></div></div>
@@ -260,7 +221,7 @@
 
       <!-- Modern mode: Left metrics sidebar -->
       <aside id="metrics-sidebar" class="metrics-sidebar">
-        <div class="metrics-header">SYSTEM METRICS</div>
+        <div class="metrics-header"><span class="portrait" hidden aria-hidden="true"></span>Assignment</div>
         <div class="metric-item">
           <div class="metric-row">
             <span class="metric-label">OPS PROGRESS</span>
@@ -270,7 +231,7 @@
         </div>
         <div class="metric-item">
           <div class="metric-row">
-            <span class="metric-label">ENERGY</span>
+            <span class="metric-label" id="metric-energy-label">ENERGY</span>
             <span class="metric-value" id="metric-energy-value">100%</span>
           </div>
           <div class="metric-bar"><div class="metric-fill" id="metric-energy-fill" style="width: 100%"></div></div>
@@ -291,7 +252,7 @@
         </div>
         <div id="metrics-extra" class="metrics-extra"></div>
         <div class="metrics-directive">
-          <div class="directive-header">ACTIVE DIRECTIVE</div>
+          <div class="directive-header">OBJECTIVE</div>
           <div class="directive-text" id="directive-text">Complete your assigned objectives while managing resources efficiently.</div>
         </div>
       </aside>
@@ -300,28 +261,28 @@
       <main class="game-screen">
         <!-- Classic mode: Header with title and actions -->
         <header class="header classic-only">
-          <h1 class="header-title"><span class="header-title-text">BC FORESTRY TRAIL</span></h1>
+          <h1 class="header-title"><span class="pixel-badge" aria-hidden="true"></span><span class="header-title-text">BC FORESTRY TRAIL</span></h1>
           <div class="header-actions">
             <button id="status-btn" class="header-btn" type="button" aria-label="View status" title="Status">
-              <span class="header-btn-key">[S]</span><span class="header-btn-label">Status</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-stats"/></svg><span class="header-btn-key">[S]</span><span class="header-btn-label">Status</span>
             </button>
             <button id="glossary-btn" class="header-btn" type="button" aria-label="Glossary" title="Glossary">
-              <span class="header-btn-key">[G]</span><span class="header-btn-label">Glossary</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span class="header-btn-key">[G]</span><span class="header-btn-label">Glossary</span>
             </button>
             <button id="log-btn" class="header-btn" type="button" aria-label="Journey log" title="Journey log">
-              <span class="header-btn-key">[L]</span><span class="header-btn-label">Log</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-log"/></svg><span class="header-btn-key">[L]</span><span class="header-btn-label">Log</span>
             </button>
             <button id="intel-btn" class="header-btn" type="button" aria-label="Professional and compliance intel" title="Professional and compliance intel">
-              <span class="header-btn-key">[P]</span><span class="header-btn-label">Intel</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg><span class="header-btn-key">[P]</span><span class="header-btn-label">Intel</span>
             </button>
             <button id="help-btn" class="header-btn" type="button" aria-label="Help" title="Help">
-              <span class="header-btn-key">[?]</span><span class="header-btn-label">Help</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span class="header-btn-key">[?]</span><span class="header-btn-label">Help</span>
             </button>
             <button id="restart-btn" class="header-btn" type="button" aria-label="Restart game" title="Restart game">
-              <span class="header-btn-key">[R]</span><span class="header-btn-label">Restart</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-restart"/></svg><span class="header-btn-key">[R]</span><span class="header-btn-label">Restart</span>
             </button>
             <button id="game-settings-btn" class="header-btn" type="button" aria-label="Settings: display mode and theme" title="Settings">
-              <span class="header-btn-key">[O]</span><span class="header-btn-label">Settings</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg><span class="header-btn-key">[O]</span><span class="header-btn-label">Settings</span>
             </button>
           </div>
         </header>
@@ -375,10 +336,6 @@
 
         <!-- Terminal window (modern mode has window chrome) -->
         <div id="terminal-window" class="terminal-window">
-          <div class="terminal-window-header">
-            <span class="window-sysbox">[■]</span>
-            <span class="terminal-file-path" id="terminal-file-path">/VAR/LOG/SYSTEM.LOG</span>
-          </div>
           <div id="terminal" class="terminal" role="log" tabindex="0" aria-label="Field log" aria-live="polite"></div>
         </div>
 
@@ -388,13 +345,13 @@
         <!-- Decision area (buttons and input) -->
         <div id="action-area" class="action-area">
           <div id="decision-header" class="decision-header">
-            <span class="decision-icon">»</span>
+            <span class="decision-icon" aria-hidden="true">◆</span>
             <span class="decision-title" id="decision-title">AWAITING INPUT</span>
           </div>
           <div id="choices" class="choices"></div>
           <div id="choices-hint" class="choices-hint" hidden>↑↓ select · Enter confirm · 1–9 jump</div>
           <div id="input-wrapper" class="input-wrapper" hidden>
-            <span class="input-prompt">&gt;</span>
+            <span class="input-prompt" aria-hidden="true">&gt;</span>
             <input
               id="text-input"
               type="text"
@@ -405,11 +362,7 @@
               spellcheck="false"
               aria-label="Text input"
             />
-            <button id="submit-btn" class="submit-btn" type="button">[ENTER]</button>
-          </div>
-          <div id="command-input" class="command-input">
-            <span class="command-prompt">&gt; Awaiting command input...</span>
-            <button id="execute-btn" class="execute-btn" type="button">EXECUTE</button>
+            <button id="submit-btn" class="submit-btn" type="button">Continue →</button>
           </div>
         </div>
       </main>
@@ -428,7 +381,7 @@
           </section>
           <!-- Mission section: objective, meter, facts, checklist, alerts -->
           <section class="panel-section" id="mission-section" hidden>
-            <h3 class="section-title">MISSION</h3>
+            <h3 class="section-title"><span class="portrait" hidden aria-hidden="true"></span>MISSION</h3>
             <div id="mission-panel" class="mission-panel"></div>
           </section>
           <!-- Crew section -->
@@ -471,10 +424,6 @@
             <span class="footer-key">[R]</span>
             <span class="footer-label">RESTART</span>
           </button>
-        </div>
-        <div class="footer-right">
-          <span class="footer-status">SECURE CONNECTION // BC_FORESTRY_NODE</span>
-          <span class="footer-indicator"></span>
         </div>
       </footer>
     </div>

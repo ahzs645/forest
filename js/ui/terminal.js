@@ -139,6 +139,7 @@ export const TerminalMixin = {
   clear() {
     if (this.terminal) {
       this.terminal.innerHTML = '';
+      delete this.terminal.parentElement.dataset.season;
     }
     this._scrollAnchor = null;
     // A campaign sets a persistent banner (season + year meters) so the

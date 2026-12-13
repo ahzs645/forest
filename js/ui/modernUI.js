@@ -43,10 +43,12 @@ export const ModernUIMixin = {
     const progress = this._calculateProgress(journey);
     const isFieldType = journey.journeyType === 'field' || journey.journeyType === 'recon';
 
-    // Stats row (year / funds / eco-health / zone) — live data, not the static
-    // placeholders that used to ship in the markup.
+    const period = isFieldType ? 'SHIFT' : journey.journeyType === 'manager' ? 'MONTH' : 'DAY';
+    if (this.modernTimeLabel) this.modernTimeLabel.textContent = period;
     if (this.modernYearValue) {
-      this.modernYearValue.textContent = journey.season?.year ? `Year ${journey.season.year}` : `Day ${journey.day}`;
+      this.modernYearValue.textContent = Number.isFinite(journey.deadline)
+        ? `${Math.min(journey.day, journey.deadline)} / ${journey.deadline}`
+        : String(journey.day);
     }
     if (this.modernFundsValue) {
       this.modernFundsValue.textContent = formatDollars(journey.resources?.budget ?? 0);
@@ -57,14 +59,23 @@ export const ModernUIMixin = {
       const becZone = journey.area?.becZone?.split('–')[0].trim();
       this.modernZoneValue.textContent = becZone || journey.area?.name || journey.zone || '—';
     }
-    // Eco-health maps to whatever the mode tracks: forest health, then
-    // biodiversity, falling back to a neutral dash when neither applies.
-    const ecoHealth = journey.metrics?.forestHealth ?? journey.values?.biodiversity;
+    // Not all jobs track forest health. On a crew assignment display the
+    // team available for work, and on a solo assignment show personal energy.
+    const health = journey.metrics?.forestHealth ?? journey.values?.biodiversity;
+    const team = journey.crew || [];
+    const showCrew = !Number.isFinite(health) && team.length > 0;
+    const active = showCrew ? getActiveCrewCount(team) : 0;
+    const gauge = showCrew ? active * 100 / team.length
+      : Number.isFinite(health) ? health : journey.protagonist?.energy;
+    if (this.modernEcoLabel) {
+      this.modernEcoLabel.textContent = showCrew ? 'ACTIVE CREW' : Number.isFinite(health) ? 'ECO-HEALTH' : 'ENERGY';
+    }
     if (this.modernEcoValue) {
-      this.modernEcoValue.textContent = Number.isFinite(ecoHealth) ? `${Math.round(ecoHealth)}%` : '—';
+      this.modernEcoValue.textContent = showCrew ? `${active} / ${team.length}`
+        : Number.isFinite(gauge) ? `${Math.round(gauge)}%` : '—';
     }
     if (this.modernEcoFill) {
-      this.modernEcoFill.style.width = `${Number.isFinite(ecoHealth) ? Math.round(ecoHealth) : 0}%`;
+      this.modernEcoFill.style.width = `${Number.isFinite(gauge) ? Math.round(gauge) : 0}%`;
     }
 
     // Metrics sidebar
@@ -75,7 +86,7 @@ export const ModernUIMixin = {
       this.metricProgressFill.style.width = `${progress}%`;
     }
 
-    // Energy/Stress based on protagonist or crew
+    if (this.metricEnergyLabel) this.metricEnergyLabel.textContent = isProtagonistMode ? 'ENERGY' : 'MORALE';
     if (isProtagonistMode && journey.protagonist) {
       const energy = journey.protagonist.energy ?? 100;
       const stress = journey.protagonist.stress || 0;
@@ -91,7 +102,6 @@ export const ModernUIMixin = {
       if (this.metricStressValue) this.metricStressValue.textContent = `${stress}%`;
       if (this.metricStressFill) this.metricStressFill.style.width = `${stress}%`;
     } else if (journey.crew) {
-      // Use morale as "energy" proxy
       const morale = Math.round(getAverageMorale(journey.crew));
       if (this.metricEnergyValue) this.metricEnergyValue.textContent = `${morale}%`;
       if (this.metricEnergyFill) {
@@ -136,9 +146,7 @@ export const ModernUIMixin = {
 
     // Stat cards (duplicate of status bar for modern layout)
     if (this.statDayLabel) {
-      this.statDayLabel.textContent = isFieldType
-        ? 'SHIFT'
-        : journey.journeyType === 'manager' ? 'MONTH' : 'DAY';
+      this.statDayLabel.textContent = period;
     }
     if (this.statDayValue) {
       this.statDayValue.textContent = Number.isFinite(journey.deadline)

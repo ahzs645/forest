@@ -68,17 +68,11 @@ body[data-display-mode="modern"] {
     display: flex;
   }
 
-  .terminal-window-header {
-    display: flex;
-  }
 
   .decision-header {
     display: flex;
   }
 
-  .command-input {
-    display: flex;
-  }
 }
 
 // ==========================================
@@ -103,11 +97,6 @@ body[data-display-mode="modern"] {
   min-width: 0;
 }
 
-.modern-logo-icon {
-  font-size: 28px;
-  filter: drop-shadow(0 0 8px var(--accent));
-}
-
 .modern-title-group {
   display: flex;
   flex-direction: column;
@@ -116,10 +105,8 @@ body[data-display-mode="modern"] {
 }
 
 .modern-title {
-  font-size: var(--font-size-lg);
-  font-weight: bold;
+  font: 600 24px/1.15 var(--font-heading);
   color: var(--fg-bright);
-  letter-spacing: 2px;
 }
 
 .modern-subtitle {
@@ -132,25 +119,6 @@ body[data-display-mode="modern"] {
   display: flex;
   align-items: center;
   gap: var(--space-md);
-}
-
-.system-status-badge {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-xs) var(--space-md);
-  background: var(--selection);
-  border: 1px solid var(--accent);
-  font-size: var(--font-size-xs);
-  color: var(--accent);
-  letter-spacing: 1px;
-}
-
-.status-dot {
-  width: 8px;
-  height: 8px;
-  background: var(--accent);
-  animation: pulse 2s ease-in-out infinite;
 }
 
 .modern-settings-btn {
@@ -293,7 +261,7 @@ body[data-display-mode="modern"] {
 
 .metric-bar {
   height: 8px;
-  background: rgba(0, 0, 0, 0.5);
+  background: var(--border);
   overflow: hidden;
 }
 
@@ -356,22 +324,6 @@ body[data-display-mode="modern"] {
   overflow: hidden;
 }
 
-.terminal-window-header {
-  display: none;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-sm) var(--space-md);
-  background: rgba(0, 0, 0, 0.4);
-  border-bottom: 1px solid var(--border-color);
-}
-
-
-.terminal-file-path {
-  font-size: var(--font-size-xs);
-  color: var(--accent);
-  letter-spacing: 0.5px;
-}
-
 body[data-display-mode="modern"] .terminal {
   flex: 1;
   min-height: 0;
@@ -391,14 +343,15 @@ body[data-display-mode="modern"] .terminal {
   display: none;
   align-items: center;
   gap: var(--space-sm);
-  padding-bottom: var(--space-md);
-  margin-bottom: var(--space-md);
+  padding-bottom: 8px;
+  margin-bottom: 10px;
   border-bottom: 1px solid var(--border-color);
   flex-shrink: 0;
 }
 
 .decision-icon {
-  font-size: var(--font-size-lg);
+  color: var(--warn);
+  font-size: 12px;
 }
 
 .decision-title {
@@ -407,11 +360,6 @@ body[data-display-mode="modern"] .terminal {
   color: var(--fg-bright);
   letter-spacing: 1px;
   text-transform: uppercase;
-
-  &::after {
-    content: '_';
-    animation: cursorBlink 1.1s step-end infinite;
-  }
 }
 
 // The wrapper grid gives this pane exactly one viewport and no more, so a
@@ -465,7 +413,7 @@ body[data-display-mode="modern"] .choices {
 body[data-display-mode="modern"] .choices--modern {
   flex-direction: row;
   flex-wrap: wrap;
-  gap: var(--space-md);
+  gap: 10px;
 
   .decision-card {
     flex: 1;
@@ -477,8 +425,8 @@ body[data-display-mode="modern"] .choices--modern {
 .decision-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
-  padding: var(--space-md);
+  gap: 6px;
+  padding: 12px;
   background: var(--card);
   border: 1px solid var(--border-color);
   text-align: left;
@@ -549,52 +497,16 @@ body[data-display-mode="modern"] .choices--modern {
   display: block;
   font-weight: bold;
   color: var(--fg-bright);
-  font-size: var(--font-size-base);
+  font: 600 18px/1.2 var(--font-heading);
   margin-bottom: var(--space-xs);
-  text-transform: uppercase;
   letter-spacing: 0.5px;
 }
 
 .card-hint {
   display: block;
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
   color: var(--fg-muted);
   line-height: 1.5;
-}
-
-// Command input line
-.command-input {
-  display: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
-  flex-shrink: 0;
-  margin-top: var(--space-md);
-  padding-top: var(--space-md);
-  border-top: 1px solid var(--border-color);
-}
-
-.command-prompt {
-  font-size: var(--font-size-sm);
-  color: var(--fg-muted);
-}
-
-.execute-btn {
-  padding: var(--space-sm) var(--space-lg);
-  background: var(--selection);
-  border: 1px solid var(--accent);
-  color: var(--accent);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
-  font-weight: bold;
-  letter-spacing: 1px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-
-  &:hover {
-    background: var(--accent);
-    color: #001a0a;
-  }
 }
 
 // ==========================================
@@ -615,14 +527,6 @@ body[data-display-mode="modern"] .choices--modern {
   display: flex;
   align-items: center;
   gap: var(--space-lg);
-}
-
-.footer-right {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  font-size: var(--font-size-xs);
-  color: var(--fg-muted);
 }
 
 .footer-btn {
@@ -651,17 +555,6 @@ body[data-display-mode="modern"] .choices--modern {
 .footer-label {
   color: inherit;
   letter-spacing: 0.5px;
-}
-
-.footer-status {
-  letter-spacing: 0.5px;
-}
-
-.footer-indicator {
-  width: 8px;
-  height: 8px;
-  background: var(--accent);
-  animation: pulse 2s ease-in-out infinite;
 }
 
 // ==========================================
@@ -746,32 +639,22 @@ body[data-display-mode="modern"] .footer-hotkeys {
     display: none;
   }
 
+  .modern-header-right { gap: 4px; }
+  .modern-settings-btn { width: 44px; height: 44px; }
   .modern-header {
-    padding: var(--space-sm) var(--space-md);
+    padding: 4px 8px;
     gap: var(--space-sm);
   }
 
   .modern-title {
-    font-size: var(--font-size-base);
-    letter-spacing: 1px;
+    font-size: 17px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  .modern-logo-icon,
+  .modern-header-left .pixel-badge,
   .modern-subtitle {
-    display: none;
-  }
-
-  // No room for the online badge next to the title on a phone; the footer
-  // indicator already carries the same signal.
-  body[data-display-mode="modern"] .system-status-badge {
-    display: none;
-  }
-
-  // Leave the small log pane to the actual story.
-  body[data-display-mode="modern"] .terminal-window-header {
     display: none;
   }
 
@@ -814,8 +697,7 @@ body[data-display-mode="modern"] .footer-hotkeys {
 
   // Nothing to press a hotkey with on a touch screen — the label is the
   // whole button here.
-  .footer-key,
-  .footer-status {
+  .footer-key {
     display: none;
   }
 
@@ -900,4 +782,54 @@ body[data-display-mode="modern"] .footer-hotkeys {
   body[data-display-mode="modern"] .choices {
     max-height: 22rem;
   }
+}
+
+body[data-display-mode='modern'] {
+  .metrics-header {
+    font: 600 22px var(--font-heading);
+    color: var(--text-bright);
+    letter-spacing: 0;
+  }
+  .metric-label, .directive-header { color: var(--text-muted); }
+  .directive-text { font-size: 13px; }
+  .metrics-directive { padding: 12px; }
+  .term-header { font: 600 19px/1.25 var(--font-heading); border-bottom-style: solid; }
+  .terminal::after { display: none; }
+  .decision-title { text-transform: none; }
+  .decision-card { border-radius: 4px; }
+  .card-kbd-badge { letter-spacing: normal; font-weight: 400; border-color: var(--border); }
+  .card-kbd-badge--none { visibility: hidden; }
+  .card-checkbox { border-width: 1px; border-radius: 50%; }
+  .footer-hotkeys { justify-content: center; }
+  .footer-btn { min-height: 32px; }
+  .modern-settings-btn { border-radius: 4px; }
+
+  @include mobile-down {
+    .game-screen .action-area { margin: 4px 8px; padding: 10px; max-height: none; }
+    .footer-btn { min-height: 44px; }
+    .modern-title { font-size: clamp(14px, 4.4vw, 19px); }
+    .terminal { padding: 8px; }
+  }
+}
+
+@media (min-height: 781px) and (min-width: 701px) {
+  body[data-display-mode='modern'] .trail-view:not(.is-collapsed) {
+    flex-basis: min(21dvh, 192px);
+  }
+}
+
+body[data-display-mode='modern'] {
+  .terminal-window:has(.trail-view:not([hidden]):not(.is-collapsed)) {
+    min-height: min(calc(21dvh + 164px), 54dvh);
+  }
+  .terminal-window .terminal { padding-block: 5px; }
+  .card-hint { line-height: 1.4; }
+  .term-header { margin-top: 9px; }
+}
+
+// Only the keyboard selection carries a tick, even if the pointer rests
+// over another response when a new turn is drawn.
+body[data-display-mode='modern'] .decision-card:hover:not(:focus) {
+  background: var(--card);
+  .card-checkbox { color: transparent; border-color: var(--border); }
 }

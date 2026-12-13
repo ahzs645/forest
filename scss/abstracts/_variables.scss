@@ -8,28 +8,29 @@
 // ...) are kept as aliases so existing styles keep working.
 
 :root {
-  // ---- TUI dark (default) — the seasonal-TUI look ----
-  --canvas: #0a0e14;          // page background
-  --surface: #10161f;         // panes, strips, sidebars
-  --surface-inset: #070b10;   // inputs, wells inside panes
-  --border: #2b3646;          // pane borders
-  --border-strong: #40506a;   // focused / highlighted borders
-  --text: #c3cedd;            // body text
-  --text-bright: #eaf1fa;     // headings, values
-  --text-muted: #8494ab;      // secondary text
-  --text-dim: #738199;        // hints, decorations (4.5:1 on --surface, WCAG AA)
-  --accent: #58a6ff;          // selection bar, primary actions
-  --accent-contrast: #04121f; // text on top of --accent
-  --ok: #3fb950;
-  --warn: #d29922;
-  --danger: #f85149;
-  --selection: rgba(88, 166, 255, 0.18);
-  --glow: rgba(88, 166, 255, 0.12);
-  --card: rgba(18, 26, 38, 0.85);
-  --card-strong: rgba(24, 34, 48, 0.95);
+  // Evergreen terminal
+  --canvas: #091411;
+  --surface: #101f1a;
+  --surface-inset: #07100f;
+  --border: #2c4338;
+  --border-strong: #4b6859;
+  --text: #d1dfd5;
+  --text-bright: #f3f3e3;
+  --text-muted: #a8bcb1;
+  --text-dim: #8fa799;
+  --accent: #a8e883;
+  --accent-contrast: #10220e;
+  --ok: #7cd691;
+  --warn: #ffc573;
+  --danger: #ff887a;
+  --selection: #a8e8831a;
+  --glow: #a8e8830c;
+  --card: #10211c;
+  --card-strong: #1b3228;
 
   // Typography
-  --font-mono: ui-monospace, 'Cascadia Code', 'JetBrains Mono', 'Fira Code',
+  --font-heading: 'Plex Mono', monospace;
+  --font-mono: 'Plex Mono', ui-monospace, 'Cascadia Code', 'JetBrains Mono', 'Fira Code',
     Menlo, Consolas, 'DejaVu Sans Mono', 'Courier New', monospace;
   --font-size-base: 15px;
   --font-size-sm: 13px;
@@ -143,3 +144,29 @@ $breakpoint-tablet: 900px;
 $breakpoint-mobile: 700px;
 $breakpoint-small: 400px;
 $breakpoint-xs: 380px;
+
+
+body[data-display-mode='modern'] {
+  --font-heading: Fraunces, Georgia, serif;
+}
+
+body[data-display-mode='modern'][data-theme='dark'] {
+  --canvas: #f1ecdb;
+  --surface: #fbf7e9;
+  --surface-inset: #fffcf3;
+  --border: #cec9ae;
+  --border-strong: #9eaa8e;
+  --text: #293f34;
+  --text-bright: #112f25;
+  --text-muted: #4b5d4f;
+  --text-dim: #5c6759;
+  --accent: #205a43;
+  --accent-contrast: #fcf9e8;
+  --ok: #216442;
+  --warn: #975019;
+  --danger: #a33322;
+  --selection: #205a4316;
+  --glow: #205a430a;
+  --card: #fffaf0;
+  --card-strong: #e3ead7;
+}

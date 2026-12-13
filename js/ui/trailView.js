@@ -1,3 +1,5 @@
+import { drawPixelTrail } from '../scene/pixelTrail.js';
+import { displayMode } from '../displayMode.js';
 import { trailState, trailAction, renderTrailFrame } from '../scene/trailView.js';
 
 // Muted terrain, bright crew and warm equipment make the scene readable even
@@ -37,10 +39,18 @@ export class TrailView {
     this.root.className = 'trail-view';
     this.root.hidden = true;
     this.root.setAttribute('aria-label', 'Trail view');
-    this.root.innerHTML = `<div class="trail-view-bar"><div class="trail-view-heading"><span class="trail-view-kicker">TRAIL VIEW</span><strong class="trail-view-title"></strong></div><button type="button" class="trail-motion" aria-label="Pause trail animation" aria-pressed="false">Pause</button><button type="button" class="trail-toggle" aria-expanded="true" aria-controls="trail-picture">Hide</button></div><div id="trail-picture" class="trail-picture"><canvas role="img"></canvas><div class="trail-caption"></div><div class="trail-progress" role="progressbar" aria-label="Deployment progress" aria-valuemin="0" aria-valuemax="100"><span></span></div></div>`;
+    this.root.innerHTML = `<div class="trail-view-bar"><div class="trail-view-heading"><span class="trail-view-kicker">TRAIL VIEW</span><strong class="trail-view-title"></strong></div><button type="button" class="trail-style"></button><button type="button" class="trail-motion" aria-label="Pause trail animation" aria-pressed="false">Pause</button><button type="button" class="trail-toggle" aria-expanded="true" aria-controls="trail-picture">Hide</button></div><div id="trail-picture" class="trail-picture"><canvas role="img"></canvas><div class="trail-caption"></div><div class="trail-progress" role="progressbar" aria-label="Deployment progress" aria-valuemin="0" aria-valuemax="100"><span></span></div></div>`;
     terminal.before(this.root);
     this.canvas = this.root.querySelector('canvas');
     this.picture = this.root.querySelector('.trail-picture');
+    this.styleButton = this.root.querySelector('.trail-style');
+    this.valley = new Image();
+    this.valley.onload = () => this.draw();
+    this.styleButton.addEventListener('click', () => this.setIllustrated(!this.illustrated));
+    // Start in pixel art on colour displays. A deliberate switch back to
+    // Terminal restores the text view, which can also be selected in place.
+    this.setIllustrated(!displayMode.isGrid());
+    displayMode.onChange(mode => this.setIllustrated(mode === 'modern'));
     this.motion = this.root.querySelector('.trail-motion');
     this.toggle = this.root.querySelector('.trail-toggle');
     this.title = this.root.querySelector('.trail-view-title');
@@ -66,6 +76,14 @@ export class TrailView {
     this.resize = new ResizeObserver(() => this.draw());
     this.resize.observe(this.canvas);
     this.sync();
+  }
+
+  setIllustrated(enabled) {
+    if (enabled && !this.valley.src) this.valley.src = `${import.meta.env.BASE_URL}art/valley.png`;
+    this.illustrated = enabled;
+    this.styleButton.textContent = enabled ? 'ASCII' : 'Pixel';
+    this.styleButton.setAttribute('aria-label', enabled ? 'Show ASCII scene' : 'Show pixel art scene');
+    this.draw();
   }
 
   update(journey, progress) {
@@ -125,6 +143,12 @@ export class TrailView {
     if (this.action && Date.now() > this.actionUntil) { this.action = null; this.describe(); }
     const { width, height } = this.canvas.getBoundingClientRect();
     if (!width || !height) return;
+    const pixel = this.illustrated && this.valley.naturalWidth > 0;
+    this.canvas.style.imageRendering = pixel ? 'pixelated' : 'auto';
+    if (pixel) {
+      drawPixelTrail(this.canvas, this.valley, this.state, this.tick, this.action);
+      return;
+    }
     const cols = Math.max(44, Math.min(120, Math.floor(width / (height / 14 * .68))));
     this.frame = renderTrailFrame(this.state, this.tick, { cols, rows: 14, action: this.action });
     const ratio = Math.min(window.devicePixelRatio || 1, 2);

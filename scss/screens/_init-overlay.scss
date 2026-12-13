@@ -1,455 +1,145 @@
-// =============================================
-// Init Overlay (Role/Area Selection)
-// =============================================
-@use '../abstracts' as *;
-
 .init-overlay {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: var(--space-md);
-  background: rgba(0, 0, 0, 0.75);
   z-index: 20;
-
-  &[hidden] {
-    display: none !important;
-  }
-
-  @include mobile-down {
-    padding: 0;
-  }
+  align-items: center;
+  justify-content: center;
+  --inset: clamp(16px, 3vh, 28px);
+  &[data-step='intro'] .init-frame { max-width: 590px; }
 }
 
 .init-frame {
-  width: min(800px, 100%);
-  max-height: 95vh;
+  width: min(1000px, 100%);
+  max-height: 94vh;
+  max-height: 94dvh;
   background: var(--surface);
   border: 1px solid var(--border-strong);
   display: flex;
   flex-direction: column;
+  border-radius: 6px;
   overflow: hidden;
-
-  @include mobile-down {
-    width: 100%;
-    height: 100%;
-    max-height: 100vh;
-    max-height: 100dvh;
-    border-radius: 0;
-    border-width: 0;
-  }
 }
 
-.init-window-header {
+.setup-header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: var(--space-sm) var(--space-md);
-  background: rgba(0, 0, 0, 0.5);
-  border-bottom: 1px solid var(--border-color);
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
+  padding: 5px var(--inset);
+  font-size: 14px;
+  color: var(--accent);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  background: var(--canvas);
+
+  .step-meter { font-weight: 400; color: var(--text-muted); font-size: .9em; letter-spacing: 0; }
 }
 
-
-.window-title {
-  color: var(--fg-muted);
-  font-size: var(--font-size-xs);
-  letter-spacing: 1px;
+#setup-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 400;
+  letter-spacing: normal;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  border: 0;
+  min-height: 44px;
+  .icon { transform: rotate(180deg); }
+  &:hover { color: var(--accent); }
 }
 
 .init-step {
   display: none;
-  flex-direction: column;
-  gap: var(--space-md);
   min-height: 0;
-
-  &.active {
-    display: flex;
-    animation: pageSlide 0.45s ease;
-  }
-
-  // Focus lands on the step itself on each transition; its controls carry
-  // the visible focus ring.
-  &:focus {
-    outline: none;
-  }
+  &:focus { outline: none; }
+  &.active { display: flex; }
 }
 
 .init-content {
-  flex: 1;
-  padding: var(--space-lg);
+  width: 100%;
+  min-width: 0;
+  padding: var(--inset) var(--inset) 0;
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
+  overscroll-behavior: contain;
+  scroll-padding-bottom: 92px;
 
-  &.compact {
-    padding: var(--space-md);
-    gap: var(--space-sm);
+  h2 {
+    font: 600 clamp(21px, 3.1vw, 28px)/1.25 var(--font-heading);
+    color: var(--text-bright);
+    margin: 0 0 18px;
   }
-
-  @include mobile-down {
-    padding: var(--space-md);
-    // The sticky step footer sits at the bottom of this scrollport; any bottom
-    // padding here becomes a strip below it where scrolling rows show through.
-    padding-bottom: 0;
+  .init-primary {
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: var(--accent-contrast);
+    border-radius: 4px;
+    font-weight: 600;
+    min-height: 44px;
+    font-size: 14px;
+    letter-spacing: .035em;
+    &:hover { filter: brightness(1.08); }
   }
-}
-
-.init-logo {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  padding-bottom: var(--space-md);
-  border-bottom: 1px dashed var(--border-color);
-
-  @include mobile-down {
-    flex-direction: column;
-    text-align: center;
-    gap: var(--space-sm);
-  }
-}
-
-.tree-icon {
-  font-size: 20px;
-  font-weight: bold;
-  color: var(--fg-main);
-  font-family: var(--font-mono);
-
-  @include mobile-down {
-    font-size: 16px;
-  }
-}
-
-.init-main-title {
-  font-size: clamp(20px, 5vw, 28px);
-  font-weight: bold;
-  letter-spacing: 2px;
-  color: var(--fg-bright);
-  margin: 0;
-
-  @include mobile-down {
-    font-size: 18px;
-  }
-}
-
-.init-checks {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  font-size: var(--font-size-sm);
-  color: var(--fg-main);
-  padding: var(--space-sm) 0;
-
-  .check-line {
-    justify-content: flex-start;
-    gap: var(--space-sm);
-  }
-
-  @include mobile-down {
-    font-size: var(--font-size-xs);
-  }
-}
-
-// Compact header for role step
-.init-header-compact {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  padding-bottom: var(--space-sm);
-  border-bottom: 1px dashed var(--border-color);
-
-  @include mobile-down {
-    padding-bottom: var(--space-xs);
-  }
-}
-
-.tree-ascii {
-  font-size: 16px;
-  font-weight: bold;
-  color: var(--fg-main);
-  font-family: var(--font-mono);
-}
-
-.init-title-inline {
-  font-size: var(--font-size-lg);
-  font-weight: bold;
-  color: var(--fg-bright);
-  letter-spacing: 2px;
-
-  @include mobile-down {
-    font-size: var(--font-size-base);
-  }
-}
-
-.init-checks-compact {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: var(--font-size-xs);
-  color: var(--fg-main);
-
-  @include mobile-down {
-    font-size: 10px;
-  }
-}
-
-// Compact footer
-.init-footer-compact {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-sm);
-  padding-top: var(--space-sm);
-  border-top: 1px dashed var(--border-color);
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  background: var(--surface-inset);
-  padding-bottom: var(--space-xs);
-
-  @include mobile-down {
-    // Same bleed as .init-footer-actions: .init-content drops its bottom
-    // padding on mobile, so this bar has to cover the frame edge to edge.
-    margin-inline: calc(-1 * var(--space-md));
-    padding: var(--space-xs) var(--space-md) var(--space-sm);
+  .init-ghost {
+    color: var(--text);
+    border: 1px solid var(--border-strong);
     background: var(--surface);
+    border-radius: 4px;
+    letter-spacing: normal;
+    min-height: 44px;
+    font-size: 13px;
+    &:hover { color: var(--accent); border-color: var(--accent); }
   }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+}
+
+#intro-step .init-content {
+  padding-bottom: var(--inset);
+  h2 { margin-bottom: 8px; }
+  p { color: var(--text-muted); font-size: 14px; }
+  .field-label { font-weight: 600; text-transform: uppercase; color: var(--accent); }
+  .init-input { padding: 14px; border-radius: 4px; }
+  .crew-input-section { padding: 24px 0 16px; }
+}
+
+.crew-vista {
+  aspect-ratio: 3.73;
+  margin: calc(-1 * var(--inset)) calc(-1 * var(--inset)) var(--inset);
 }
 
 .init-footer-actions {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: var(--space-md);
-  padding-top: var(--space-md);
-  border-top: 1px dashed var(--border-color);
-  margin-top: auto;
-
-  // Keep the continue button reachable when the step content overflows
-  // (the area detail panel can be several screens tall).
   position: sticky;
   bottom: 0;
-  z-index: 2;
-  background: var(--surface-inset);
-  padding-bottom: var(--space-sm);
+  margin-top: var(--inset);
+  gap: 10px;
+  padding: 14px 0;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  .init-primary { margin-left: auto; }
+}
 
-  // Sticky on a phone means this bar is permanently on screen, so it has to
-  // stay short: the two ghost lookups share a row and only the CTA gets its
-  // own. Stacking all three cost ~165px of a 844px screen.
-  @include mobile-down {
+@media (max-width: 760px) {
+  .init-overlay {
+    --inset: 14px;
+    padding: max(5px, env(safe-area-inset-top)) 6px max(5px, env(safe-area-inset-bottom));
+  }
+  .init-frame { max-height: 100%; }
+  .init-footer-actions {
+    gap: 6px;
+    padding: 8px 0;
+    .init-primary, .init-ghost { font-size: 12px; padding-inline: 8px; }
+  }
+  .setup-header { font-size: 12px; letter-spacing: .045em; }
+}
+
+@media (max-width: 440px) {
+  #area-step .init-footer-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: var(--space-xs);
-    // Bleed to the frame edges so nothing scrolls past it in the gutters.
-    margin-inline: calc(-1 * var(--space-md));
-    padding: var(--space-xs) var(--space-md) var(--space-sm);
-    background: var(--surface);
-
-    .init-primary {
-      grid-column: 1 / -1;
-      width: 100%;
-    }
-
-    .init-ghost {
-      width: 100%;
-      justify-content: center;
-    }
+    .init-primary { grid-column: 1 / -1; width: 100%; }
   }
-}
-
-.init-status-footer {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-sm) var(--space-md);
-  background: rgba(0, 0, 0, 0.4);
-  border-top: 1px solid var(--border-color);
-  font-size: var(--font-size-xs);
-  color: var(--fg-muted);
-  flex-wrap: wrap;
-
-  @include mobile-down {
-    font-size: 10px;
-    gap: var(--space-xs);
-  }
-}
-
-// Init grid layouts
-.init-grid {
-  display: grid;
-  gap: var(--space-md);
-}
-
-.intro-grid {
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  align-items: stretch;
-}
-
-.intro-panel,
-.intro-visual,
-.card-grid {
-  border: 1px solid var(--border-color);
-  background: var(--card);
-  
-}
-
-.intro-panel {
-  padding: var(--space-lg);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
-.eyebrow {
-  color: var(--fg-muted);
-  letter-spacing: 1.5px;
-  font-size: var(--font-size-xs);
-  text-transform: uppercase;
-}
-
-.init-title {
-  font-size: 28px;
-  letter-spacing: 1px;
-  color: var(--fg-bright);
-  
-}
-
-.lede {
-  color: var(--fg-muted);
-  line-height: 1.7;
-}
-
-.system-checks {
-  list-style: none;
-  font-family: var(--font-mono);
-  color: var(--fg-main);
-  line-height: 1.8;
-  overflow-x: auto;
-
-  li {
-    white-space: nowrap;
-  }
-
-  .check {
-    color: var(--accent);
-    margin-right: var(--space-sm);
-  }
-}
-
-.intro-visual {
-  padding: var(--space-lg);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  background: var(--card-strong);
-}
-
-.visual-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.visual-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
-.visual-signal {
-  font-size: var(--font-size-lg);
-  color: var(--fg-bright);
-  letter-spacing: 2px;
-}
-
-.visual-caption {
-  color: var(--fg-muted);
-  letter-spacing: 1px;
-}
-
-.visual-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: var(--space-md);
-
-  .muted {
-    color: var(--fg-muted);
-    font-size: var(--font-size-sm);
-    letter-spacing: 0.5px;
-  }
-
-  .value {
-    color: var(--fg-main);
-    font-size: var(--font-size-lg);
-  }
-}
-
-// Step header/footer
-.step-header,
-.step-footer {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-md);
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.step-meta {
-  display: flex;
-  gap: var(--space-sm);
-  align-items: center;
-}
-
-// Progress dots
-.init-progress {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-sm);
-  padding: var(--space-sm);
-  background: rgba(0, 0, 0, 0.25);
-  border: 1px solid var(--border-color);
-  
-}
-
-.progress-dot {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-sm) var(--space-md);
-  color: var(--fg-muted);
-  border: 1px solid transparent;
-  background: var(--surface-inset);
-  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
-
-  &.active {
-    border-color: var(--accent);
-    color: var(--fg-main);
-    
-  }
-
-  &.complete {
-    color: var(--fg-bright);
-    border-color: var(--border-strong);
-  }
-}
-
-.dot-index {
-  font-weight: 700;
-  font-size: var(--font-size-sm);
-  letter-spacing: 1px;
-}
-
-.dot-label {
-  font-size: var(--font-size-sm);
-  text-transform: uppercase;
-  letter-spacing: 1px;
-}
-
-.card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: var(--space-md);
-  padding: var(--space-md);
+  #area-step .init-content { scroll-padding-bottom: 122px; }
 }

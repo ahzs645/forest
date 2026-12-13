@@ -886,6 +886,7 @@ async function setupCampaign(ui) {
 
   const areaChoice = await ui.promptChoice('Operating area:', OPERATING_AREAS.map((area, index) => ({
     label: area.name,
+    districtId: area.id,
     description: `${area.becZone} — ${area.description?.slice(0, 90) || ''}`,
     value: index,
   })));

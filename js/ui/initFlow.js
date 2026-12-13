@@ -1,3 +1,5 @@
+import { setupDistrictHub, navigateMenu } from './districtHub.js';
+import { postcard } from './fieldAlbum.js';
 /**
  * Init Flow Module
  * Handles landing screen and game initialization flow
@@ -90,11 +92,7 @@ export const InitFlowMixin = {
   _initLandingScreen() {
     if (!this.landingScreen) return;
 
-    // The landing screen is visible on boot without going through
-    // _showLandingScreen, so start the hero animation here too.
-    if (!this.landingScreen.hidden) {
-      this._startLandingScene();
-    }
+    setupDistrictHub(this);
     this._syncGameShellInert();
 
     // Experimental modes (Crisis Command) stay hidden until the core loop is
@@ -170,6 +168,7 @@ export const InitFlowMixin = {
       // Copying selected text (Ctrl/Cmd+C) must not launch the Campaign.
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
+      navigateMenu(e, this.landingScreen);
       if (e.key === 'n' || e.key === 'N') {
         e.preventDefault();
         this.newGameBtn?.click();
@@ -238,6 +237,7 @@ export const InitFlowMixin = {
     if (expedition) {
       entries.push({
         label: 'Resume Expedition',
+        areaId: expedition.area?.id,
         detail: `${expedition.companyName || 'Your crew'} — ${expedition.role?.name || 'Forester'}, `
           + `${expedition.area?.name || 'the operating area'}, ${expedition.journeyType === 'manager' ? 'month' : 'day'} ${expedition.day}`
           + `${expedition.activeReconShift ? ' (mid-shift)' : ''}`,
@@ -247,6 +247,7 @@ export const InitFlowMixin = {
     if (campaign) {
       entries.push({
         label: 'Resume Campaign',
+        areaId: campaign.areaId,
         detail: `${campaign.crewName || 'Your crew'} — ${describeCampaignProgress(campaign)}, `
           + `${campaign.areaName || 'the district'}`,
         onSelect: () => routeTo({ action: 'campaign' }),
@@ -255,6 +256,7 @@ export const InitFlowMixin = {
     if (seasonal) {
       entries.push({
         label: 'Resume Seasonal Run',
+        areaId: seasonal.areaId || seasonal.state?.area?.id,
         detail: `${seasonal.companyName || 'Your company'} — ${seasonal.roleName || 'Forester'}, `
           + `${seasonal.areaName || 'the operating area'}, before season ${Number(seasonal.round) + 1} of 4`,
         onSelect: () => routeTo({ action: 'seasonal' }),
@@ -267,19 +269,18 @@ export const InitFlowMixin = {
       buildContent: (container) => {
         for (const entry of entries) {
           const row = document.createElement('div');
-          row.style.marginBottom = '10px';
+          row.className = 'saved-job';
+          if (entry.areaId) row.appendChild(postcard(entry.areaId));
+          const text = document.createElement('div');
 
-          const title = document.createElement('div');
+          const title = document.createElement('strong');
           title.textContent = entry.label;
-          title.style.fontWeight = '700';
 
           const detail = document.createElement('div');
           detail.textContent = entry.detail;
           detail.className = 'term-dim';
-          detail.style.marginTop = '2px';
-
-          row.appendChild(title);
-          row.appendChild(detail);
+          text.append(title, detail);
+          row.appendChild(text);
           container.appendChild(row);
         }
       },
@@ -323,32 +324,7 @@ export const InitFlowMixin = {
     this.clearMissionStatus?.();
     this.stopRadio?.();
     this.trailView?.stop();
-    this._startLandingScene();
-  },
-
-  /**
-   * Animate the landing hero (drifting cloud, bird, swaying treeline).
-   * Still frame under prefers-reduced-motion.
-   * @private
-   */
-  async _startLandingScene() {
     this._startCareerForest();
-    const host = this.landingScreen?.querySelector('.ascii-tree');
-    if (!host) return;
-    const { landingSceneFrames, LANDING_SCENE_DELAY } = await import('../animations/landingScene.js');
-    host.textContent = landingSceneFrames[0];
-    clearInterval(this._landingSceneTimer);
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    let index = 0;
-    this._landingSceneTimer = setInterval(() => {
-      // Stop paying for frames nobody can see
-      if (this.landingScreen?.hidden) {
-        clearInterval(this._landingSceneTimer);
-        return;
-      }
-      index = (index + 1) % landingSceneFrames.length;
-      host.textContent = landingSceneFrames[index];
-    }, LANDING_SCENE_DELAY);
   },
 
   /**
@@ -429,24 +405,22 @@ export const InitFlowMixin = {
   _initIntroFlow() {
     if (!this.initOverlay) return;
 
-    this.introContinueBtn?.addEventListener('click', () => {
-      this._switchInitStep('role');
-      const selectedRole = this._initRoles?.find((role) => role.id === this._initState.roleId) || this._initRoles?.[0];
-      if (this.initZoneDisplay && selectedRole) {
-        const journeyTypeLabels = {
-          recce: 'RECON_OPS',
-          silviculture: 'SILV_OPS',
-          planner: 'PLANNING',
-          permitter: 'PERMITTING'
-        };
-        const modeLabel = journeyTypeLabels[selectedRole.id]
-          || (selectedRole.journeyType === 'field' ? 'FIELD_OPS' : 'DESK_OPS');
-        this.initZoneDisplay.textContent = `MODE: ${modeLabel}`;
+    const back = () => {
+      if (this.areaStep.classList.contains('active')) this._switchInitStep('role');
+      else if (this.roleStep.classList.contains('active')) this._switchInitStep('intro');
+      else {
+        this._hideInitOverlay();
+        this._resolveInitFlow?.({ action: 'back' });
+        this._resolveInitFlow = null;
       }
-    });
+    };
+    document.getElementById('setup-back')?.addEventListener('click', back);
+    this.introContinueBtn?.addEventListener('click', () => this._switchInitStep('role'));
 
     this.roleContinueBtn?.addEventListener('click', () => {
       this._switchInitStep('area');
+      const active = this.areaList?.querySelector('.selected');
+      active?.scrollIntoView({ block: 'nearest' });
     });
 
     if (this.areaContinueBtn) {
@@ -466,11 +440,14 @@ export const InitFlowMixin = {
       });
     }
 
-    // The status footer advertises "[ENTER] CONFIRM SELECTION" — make it true.
     document.addEventListener('keydown', (e) => {
+      if (this.initOverlay.hidden || this.isModalOpen() || e.defaultPrevented) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        back();
+        return;
+      }
       if (e.key !== 'Enter') return;
-      if (!this.initOverlay || this.initOverlay.hidden) return;
-      if (this.isModalOpen()) return;
 
       const continueBtn = this.introStep?.classList.contains('active') ? this.introContinueBtn
         : this.roleStep?.classList.contains('active') ? this.roleContinueBtn
@@ -502,6 +479,8 @@ export const InitFlowMixin = {
       { id: 'area', el: this.areaStep }
     ];
 
+    this.initOverlay.dataset.step = step;
+    document.getElementById('step-number').textContent = stepOrder.findIndex(item => item.id === step) + 1;
     stepOrder.forEach(({ id, el }) => {
       if (!el) return;
       const isMatch = id === step;
@@ -514,6 +493,7 @@ export const InitFlowMixin = {
       // focus, not a control: Enter keeps meaning "continue" and phones do
       // not pop the keyboard for the crew-name field.
       if (isMatch && !this.initOverlay.hidden) {
+        el.querySelector('.init-content').scrollTop = 0;
         el.tabIndex = -1;
         el.focus({ preventScroll: true });
       }
@@ -567,14 +547,13 @@ export const InitFlowMixin = {
 
     this.roleGrid.innerHTML = '';
 
-    roles.forEach((role, index) => {
+    roles.forEach((role) => {
       const card = document.createElement('button');
       card.type = 'button';
       const isSelected = this._initState.roleId === role.id;
       card.className = `role-card ${isSelected ? 'selected' : ''}`;
       card.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
 
-      const icon = ROLE_ICONS[role.id] || ROLE_ICONS.default;
       const isExperimental = EXPERIMENTAL_ROLE_IDS.has(role.id);
       if (isExperimental) {
         card.classList.add('experimental');
@@ -584,13 +563,10 @@ export const InitFlowMixin = {
         : '';
 
       card.innerHTML = `
-        <div class="role-icon-box">
-          <span class="role-icon">${icon}</span>
-        </div>
+        <span class="portrait" aria-hidden="true" data-role="${role.id}"></span>
         <div class="role-info">
           <div class="role-header">
-            <span class="role-id">0${index + 1} ::</span>
-            <h3 class="role-name">${role.name.toUpperCase()}</h3>
+            <h3 class="role-name">${role.name}</h3>
             ${experimentalBadge}
           </div>
           <p class="role-desc">${role.description}</p>
@@ -607,17 +583,6 @@ export const InitFlowMixin = {
         const activeArea = this._initAreas?.find((candidate) => candidate.id === this._initState.areaId) || this._initAreas?.[0];
         if (activeArea) {
           this._renderAreaDetail(activeArea, role);
-        }
-        // Update zone display based on role ID (new journey types)
-        if (this.initZoneDisplay) {
-          const journeyTypeLabels = {
-            recce: 'RECON_OPS',
-            silviculture: 'SILV_OPS',
-            planner: 'PLANNING',
-            permitter: 'PERMITTING'
-          };
-          const modeLabel = journeyTypeLabels[role.id] || (role.journeyType === 'field' ? 'FIELD_OPS' : 'DESK_OPS');
-          this.initZoneDisplay.textContent = `MODE: ${modeLabel}`;
         }
       });
 
@@ -677,7 +642,6 @@ export const InitFlowMixin = {
         <div class="area-number">[${String(index + 1).padStart(2, '0')}]</div>
         <div>
           <strong>${area.name}</strong>
-          <div class="muted area-item-desc">${area.description}</div>
           <div class="muted">${selectionLine}</div>
         </div>
       `;
@@ -703,11 +667,13 @@ export const InitFlowMixin = {
   _renderAreaDetail(area, role = null) {
     if (!this.areaDetail || !area) return;
 
+    this.areaDetail.scrollTop = 0;
     this.areaDetail.innerHTML = '';
 
     const title = document.createElement('h3');
     title.textContent = area.name;
     this.areaDetail.appendChild(title);
+    this.areaDetail.appendChild(postcard(area.id));
 
     const desc = document.createElement('p');
     desc.textContent = area.description;
@@ -1009,7 +975,9 @@ export const InitFlowMixin = {
     this._initRoles = roles;
     this._initAreas = areas;
     this._initState.roleId = roles[0]?.id;
-    this._initState.areaId = areas[0]?.id;
+    const area = areas.find(item => item.id === this._preferredAreaId) || areas[0];
+    this._preferredAreaId = null;
+    this._initState.areaId = area?.id;
 
     if (this.crewNameInput) {
       this.crewNameInput.value = defaultCrewName;
@@ -1019,17 +987,19 @@ export const InitFlowMixin = {
     this._setRoleGlossaryTerms(roles[0]);
     this._updateLaunchLabel(roles[0]);
     this._renderAreaList(areas);
-    this._renderAreaDetail(areas[0], roles[0]);
-    this._renderAreaGlossary(areas[0]);
+    this._renderAreaDetail(area, roles[0]);
+    this._renderAreaGlossary(area);
     this._showInitOverlay();
     this._switchInitStep('intro');
 
-    if (this.initZoneDisplay) this.initZoneDisplay.textContent = 'MODE: SELECT ROLE';
-
     // Store resolve function for the areaContinueBtn click handler
-    return new Promise((resolve) => {
+    const result = await new Promise((resolve) => {
       this._resolveInitFlow = resolve;
     });
+    if (result.action === 'back') {
+      return this.runInitializationFlow({ roles, areas, defaultCrewName });
+    }
+    return result;
   },
 
   /**

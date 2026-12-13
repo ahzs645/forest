@@ -1,0 +1,12 @@
+<svg viewBox="0 0 500 700" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <path id="ridge" d="M-50 25Q40 100 130 72T268 142C310 294 35 199 136 390S75 468 86 590Q95 675-50 648Z"/>
+    <g id="slope"><use href="#ridge"/><use href="#ridge" transform="translate(7 -14) scale(1.05)"/><use href="#ridge" transform="translate(10 -33) scale(1.1)"/><use href="#ridge" transform="translate(16 -50) scale(1.15)"/></g>
+  </defs>
+  <g fill="none" stroke="#7c9d73" stroke-width=".8">
+    <use href="#slope"/><use href="#slope" transform="translate(22 -70) scale(1.2)"/>
+    <use href="#slope" transform="translate(-18 55) scale(.84)"/>
+    <use href="#slope" transform="translate(-36 102) scale(.7)"/>
+    <use href="#slope" transform="translate(-48 142) scale(.58)"/>
+  </g>
+</svg>

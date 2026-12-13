@@ -81,6 +81,7 @@ export class ForestryTrailGame {
     this.gameOver = false;
     this.victory = false;
     this._restartConfirmOpen = false;
+    this._choosingExpedition = false;
     this._campaignActive = false;
     this._seasonalActive = false;
     this._seasonalExitFn = null;
@@ -150,10 +151,12 @@ export class ForestryTrailGame {
 
   _promptRestart() {
     if (this._restartConfirmOpen) return;
-    // On the landing hub and through setup there is nothing to abandon —
-    // Escape stays inert instead of offering to delete a save the player
-    // never entered.
+    // The setup UI owns Escape until the final difficulty prompt.
     if (this.ui._isLandingVisible?.() || this.ui._isInitOverlayVisible?.()) return;
+    if (this._choosingExpedition) {
+      this.ui.resolveActiveChoice({ label: 'Return to main menu', value: 'menu' });
+      return;
+    }
     if (this._campaignActive) {
       this._promptCampaignExit();
       return;
@@ -353,6 +356,7 @@ export class ForestryTrailGame {
       }
       // 'later' keeps the save on file; either way the hub owns the screen now.
       this.journey = null;
+      this.ui.prepareForNewGame();
     }
 
     const init = await new Promise((resolve) => {
@@ -407,6 +411,7 @@ export class ForestryTrailGame {
     // Only one expedition fits on file. If a parked run is still saved (the
     // player chose "Not now" at boot), starting a new one would silently
     // overwrite it — ask first, exactly as the landing screen promises.
+    this._choosingExpedition = true;
     const parkedRun = loadActiveRun();
     if (parkedRun) {
       this.ui.clear();
@@ -419,23 +424,32 @@ export class ForestryTrailGame {
         { label: 'Resume the saved expedition', value: 'resume' },
         { label: 'Start new (abandons the save)', value: 'new' }
       ]);
+      if (keep.value === 'menu') {
+        this._choosingExpedition = false;
+        return this.start({ offerResume: false });
+      }
       if (keep.value === 'resume') {
+        this._choosingExpedition = false;
         await this._resumeSavedRun(parkedRun);
         return;
       }
-      clearActiveRun();
     }
 
     // Difficulty selection
     this.ui.clear();
     this.ui.writeHeader('SELECT DIFFICULTY');
-    this.ui.write('Choose your challenge level:');
+    this.ui.write(`${crewName} · ${role.name}`);
+    this.ui.write(`${area.name} · ${area.becCode}`, 'term-dim');
     this.ui.write('');
     const difficultyChoice = await this.ui.promptChoice('Difficulty:', [
       { label: 'Greenhorn (Easy)', description: 'More resources, fewer events. Learn the ropes.', value: 'easy' },
       { label: 'Journeyman (Normal)', description: 'Standard challenge. Balanced experience.', value: 'normal' },
       { label: 'Old Growth (Hard)', description: 'Fewer resources, more events. For veterans.', value: 'hard' }
     ]);
+    this._choosingExpedition = false;
+    if (difficultyChoice.value === 'menu') return this.start({ offerResume: false });
+    // Leaving at the difficulty screen should still keep a parked save.
+    if (parkedRun) clearActiveRun();
     const difficulty = difficultyChoice.value || 'normal';
 
     this.ui.clear();

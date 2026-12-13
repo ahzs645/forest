@@ -8,8 +8,13 @@
   grid-template-columns: 1fr;
   gap: var(--space-md);
 
-  @include tablet-up {
-    grid-template-columns: 280px 1fr;
+  @media (min-width: 761px) {
+    grid-template-columns: 39% minmax(0, 1fr);
+    .area-list, .area-detail {
+      min-height: 0;
+      max-height: clamp(260px, 94dvh - 244px, 580px);
+      overflow-y: auto;
+    }
   }
 }
 
@@ -17,10 +22,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
-  max-height: 300px;
-  overflow-y: auto;
   padding: var(--space-xs);
-  background: rgba(0, 0, 0, 0.2);
+  background: var(--canvas);
+  border-radius: 4px;
   border: 1px solid var(--border-color);
 
   // On a phone the step already scrolls, and nesting a 200px scroller inside
@@ -65,35 +69,24 @@
   }
 }
 
-// Nine areas have to stay scannable on a phone. The blurb is the longest part
-// of a row and the detail pane repeats it in full, so clamp it in the list.
-.area-item-desc {
-  @include mobile-down {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-  }
-}
-
 .area-number {
   color: var(--fg-muted);
   font-size: var(--font-size-xs);
-  min-width: 36px;
+  min-width: 28px;
 }
 
 .area-detail {
   padding: var(--space-md);
-  background: rgba(0, 0, 0, 0.2);
+  background: var(--canvas);
+  border-radius: 4px;
   border: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
 
   h3 {
-    color: var(--fg-bright);
-    margin: 0 0 var(--space-sm);
+    color: var(--accent);
+    font: 600 20px var(--font-heading);
   }
 
   @include mobile-down {

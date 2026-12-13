@@ -317,28 +317,27 @@ export const ModalMixin = {
       dismissible: true,
       buildContent: (container) => {
         container.innerHTML = `
-          <p><strong>BC FORESTRY TRAIL</strong></p>
-          <p>Three ways to run a district:</p>
-          <p><strong>Campaign</strong> — one year, four seasons, four hats. Each season briefs, deploys, and reviews; five meters carry the whole year.</p>
-          <p><strong>Expedition</strong> — choose a recon traverse, silviculture program, planning file, permitting push or a year as General Manager.</p>
-          <p><strong>Seasonal Strategy</strong> — the year as cards. Four seasons of calls, no boots on the ground.</p>
-          <br>
-          <p><strong>The day:</strong></p>
-          <p>A day is one substantive action — the leg you drive, the survey you run, the file you push — plus whatever finds you. Reading your own maps and notes is free.</p>
-          <p>When a situation lands, deal with it or set it aside. Read the cost on the card. A brief reply leaves time to work. Some problems cost a day even when you set them aside.</p>
-          <br>
-          <p><strong>Controls:</strong></p>
-          <p>Tap a choice to act. Use Status for the full objective and supplies. Tap Hide in Trail View for more reading room.</p>
-          <p>[1-9] - Pick an option ([0] for a tenth)</p>
-          <p>[↑]/[↓] or [J]/[K] - Move through options, [ENTER] confirms</p>
-          <p>[S] - Status panel &nbsp; [G] - Glossary &nbsp; [L] - Journey log</p>
-          <p>[P] - Compliance intel &nbsp; [?] - This screen</p>
-          <p>[O] - Settings: display mode and colour theme</p>
-          <p>[R] or [ESC] - Leave the run / close panels</p>
-          <br>
-          <p><strong>Saving:</strong></p>
-          <p>Campaign saves each morning. Expedition saves at shift and decision checkpoints. Seasonal Strategy saves at the start of each season. Open LOAD DATA in this browser to resume.</p>
-          <p>Use Restart or Escape to see the last save before leaving. If autosave fails, keep this tab open.</p>
+          <div class="field-guide">
+            <h3>Pick a game</h3>
+            <p><strong>Campaign</strong> follows one district through four seasons. Change roles each season and carry the results forward.</p>
+            <p><strong>New Expedition</strong> puts you in one job. Choose a role, then pick your operating area. You can also start from the map in the Area Atlas.</p>
+            <p><strong>Seasonal Strategy</strong> lets you manage a year through four rounds of decisions.</p>
+            <h3>Make a decision</h3>
+            <p>Read the field log and tap a choice to act. In an expedition, driving a leg, surveying a block or moving a file forward takes a day. Reading your maps and notes is free.</p>
+            <p>Check the cost before responding to an event. A brief reply leaves time to work. Some problems cost a day even when you set them aside.</p>
+            <p>Open <strong>Status</strong> to see your objective and supplies. In Trail View, switch between pixel art and ASCII or choose <strong>Hide</strong> for more reading room.</p>
+            <h3>Keyboard controls</h3>
+            <dl>
+              <dt>1–9, 0</dt><dd>Choose an option (0 picks the tenth)</dd>
+              <dt>↑ ↓ or J K</dt><dd>Move through choices, then press Enter</dd>
+              <dt>S / G / L</dt><dd>Status, glossary, journey log</dd>
+              <dt>P / ? / O</dt><dd>Compliance intel, help, settings</dd>
+              <dt>R or Esc</dt><dd>Leave a run. Esc also closes panels.</dd>
+            </dl>
+            <h3>Save and return</h3>
+            <p>Campaign saves each morning. Expedition saves at shift and decision checkpoints. Seasonal Strategy saves at the start of each season.</p>
+            <p>Use Restart or Escape to check your last save. If autosave fails, keep this tab open. Choose <strong>Load Game</strong> in the same browser to resume.</p>
+          </div>
         `;
       },
       actions: [
@@ -375,8 +374,8 @@ export const ModalMixin = {
           <div class="settings-toggle-group">
             <button type="button" class="settings-toggle-btn ${displayMode.mode === 'classic' ? 'active' : ''}" data-mode="classic">
               <span class="toggle-icon" aria-hidden="true">&gt;_</span>
-              <span class="toggle-label">Classic</span>
-              <span class="toggle-desc">Terminal style</span>
+              <span class="toggle-label">Terminal</span>
+              <span class="toggle-desc">Command log</span>
             </button>
             <button type="button" class="settings-toggle-btn ${displayMode.mode === 'grid' ? 'active' : ''}" data-mode="grid">
               <span class="toggle-icon">▦</span>
@@ -385,8 +384,8 @@ export const ModalMixin = {
             </button>
             <button type="button" class="settings-toggle-btn ${displayMode.mode === 'modern' ? 'active' : ''}" data-mode="modern">
               <span class="toggle-icon" aria-hidden="true">▤</span>
-              <span class="toggle-label">Modern</span>
-              <span class="toggle-desc">Card layout</span>
+              <span class="toggle-label">Fieldbook</span>
+              <span class="toggle-desc">Journal and cards</span>
             </button>
           </div>
         `;
@@ -451,6 +450,13 @@ export const ModalMixin = {
         });
         wrapper.appendChild(crtSection);
 
+        const syncToggles = () => {
+          for (const toggle of wrapper.querySelectorAll('.settings-toggle-btn')) {
+            toggle.setAttribute('aria-pressed', String(toggle.classList.contains('active')));
+          }
+        };
+        syncToggles();
+        wrapper.addEventListener('click', syncToggles);
         container.appendChild(wrapper);
       },
       actions: [{ label: 'Close', primary: true, onSelect: () => this.closeModal() }]

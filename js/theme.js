@@ -9,7 +9,7 @@ const THEME_KEY = 'bcForestry_theme';
 const CRT_KEY = 'bcForestry_crt';
 
 export const THEMES = [
-  { id: 'dark', label: 'TUI dark' },
+  { id: 'dark', label: 'Default' },
   { id: 'green', label: 'Green phosphor' },
   { id: 'amber', label: 'Amber CRT' },
   { id: 'ice', label: 'Ice' }

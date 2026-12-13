@@ -100,3 +100,19 @@ body[data-theme='ice'] {
   .trail-caption,
   .trail-progress { display: none; }
 }
+
+body[data-display-mode='modern'] .trail-view {
+  --tv-bg: var(--canvas);
+  --tv-fg: var(--text-bright);
+  --tv-muted: var(--text-muted);
+  --tv-caption: var(--text);
+  --tv-rule: var(--border-strong);
+  --tv-hover: var(--selection);
+  --tv-focus: var(--accent);
+  --tv-track: var(--border);
+  --tv-fill: var(--accent);
+}
+@media (max-width: 480px) {
+  .trail-view button { padding-inline: 4px; }
+  .trail-view-heading { padding-inline: 5px; }
+}
