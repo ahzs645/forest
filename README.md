@@ -23,8 +23,19 @@ silviculture program, summer recon traverse, fall planning file, winter
 permitting push — then closes with a season review where the year's five
 meters (progress, forest health, relationships, compliance, budget) absorb
 what the deployment actually did, consequences and ecology drift included.
-The year ends in a tier, and the deployments are the story of how it got
-there. Autosaves at every day and season boundary.
+At the year-end review, return to the district office or continue into another
+spring. Inspected blocks, gear, trust and a share of last year's results carry
+forward. If the weakest inspected block scored below 90%, it comes back for
+gap planting next spring. The campaign autosaves at day and season boundaries.
+
+**The district in Campaign and Expedition.** Open **Map** in the field or
+**Work** at a desk. Check a site, then pick one optional promise under
+**Crew**. Progress earns a star. Keeping a promise also earns a star and
+trust. A missed promise costs trust and lowers morale or adds stress. At
+trust 2 you can book a relief shift in **Gear**. You can keep up to eight
+stars for upgrades and relief. Each extra star restores one hectare of
+habitat. In Campaign, every five hectares restored this year add one point
+to next spring's forest health, up to five points.
 
 ### Expedition (single deployment)
 

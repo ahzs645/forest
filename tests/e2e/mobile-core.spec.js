@@ -89,6 +89,9 @@ test('tapping Campaign reaches a playable screen with touch-sized choices and ne
 
   for (let tap = 0; tap < 3; tap += 1) {
     await page.locator('#choices button').first().click();
+    if (await page.locator('#modal .action-preview').isVisible()) {
+      await page.locator('#modal-actions .primary').click();
+    }
     await expect(page.locator('#choices button').first()).toBeVisible({ timeout: 20000 });
     await assertNoHorizontalOverflow(page, `after tap ${tap + 1}`);
   }

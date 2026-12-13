@@ -142,6 +142,29 @@ export function drawPixelTrail(canvas, valley, state, tick, action) {
     }
   }
 
+  // The treeline persists across deployments in a campaign. The signs
+  // and saplings below are tied to completed work, never to elapsed time.
+  function fir(x, y, h) {
+    shadow(x - 4, y, 10);
+    rect(x, y - h, 2, h, wood);
+    for (let i = 0; i < h - 2; i++) {
+      const r = Math.floor(i * .37) + (i % 4 === 0 ? 1 : 0);
+      rect(x - r, y - h + i, r + 1, 1, frost ? '#b5d7e3' : '#76ae58');
+      rect(x + 1, y - h + i, r + 1, 1, frost ? '#5e96a5' : '#215e42');
+      if (i % 4 === 0) rect(x - r, y - h + i, r + 1, 1, frost ? '#f6fafa' : '#c1df68');
+    }
+  }
+  for (let i = 0; i < Math.min(10, state.regrowth); i++) {
+    fir(center + (i % 2 ? 1 : -1) * (76 + Math.floor(i / 2) * 10), 74, 17 + i % 3 * 4);
+  }
+  // Restoration fills the roadside with wildflowers, then snow-covered
+  // seed heads in winter. Keep their positions stable between shifts.
+  for (let i = 0; i < Math.min(state.habitat, 36); i++) {
+    const x = center + (i % 2 ? 1 : -1) * (38 + (i * 13) % 51);
+    const y = 86 + (i * 7) % 10;
+    rect(x, y - 4, 1, 4, frost ? '#7199ab' : '#94c151');
+    rect(x - 1, y - 4, 3, 2, frost ? '#f1f6ea' : i % 3 ? '#ffdb74' : '#ed95b4');
+  }
   if (state.desk) {
     cabin(center - 50);
     ranger(center - 15, 78, 0);
@@ -161,12 +184,22 @@ export function drawPixelTrail(canvas, valley, state, tick, action) {
     truck(center - 63, 81);
     for (let i = 0; i < Math.min(state.crew, 4); ++i) ranger(center - 6 + i * 12, 79 + i % 2 * 3, i);
     if (state.role === 'silviculture') {
-      for (let i = 0; i < Math.round(state.planted * 12); ++i) {
-        const x = center - 74 + i * 14;
-        rect(x, 85, 1, 7, wood);
-        rect(x - 2, 86, 5, 3, '#609145');
-        rect(x - 1, 83, 3, 4, '#b0d65c');
+      const progress = state.planted;
+      for (let i = 0; i < Math.ceil(progress * 18); ++i) {
+        const x = center - 84 + i * 10;
+        fir(x, 90 + i % 2 * 4, 11 + Math.min(3, state.checked) + (i % 3));
       }
+      for (let i = 0; i < Math.min(5, state.filled); i++) fir(center - 76 - i * 8, 77, 17);
+      for (let i = 0; i < Math.ceil(state.released * 4); i++) fir(center + 51 + i * 9, 73, 19);
+      for (let i = 0; i < Math.min(state.surveyed + state.checked, 6); i++) {
+        rect(center + 44 + i * 8, 69, 1, 13, wood);
+        rect(center + 44 + i * 8, 69, 6, 4, i < state.checked ? '#fff1a2' : '#ff867c');
+      }
+    } else if (state.visits > 0 && !state.obstruction) {
+      rect(center + 59, 60, 3, 20, wood);
+      rect(center + 51, 60, 20, 7, ink);
+      for (let i = 0; i < 4; i++) rect(center + 69, 60 + i, 1 + i, 7 - 2 * i, ink);
+      for (let i = 0; i < Math.min(state.visits, 6); i++) rect(center + 54 + i * 3, 62, 2, 3, gold);
     }
     if (state.obstruction) {
       rect(center + 50, 69, 3, 12, ink);

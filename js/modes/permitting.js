@@ -5,6 +5,7 @@
  * the district office and the people who move it.
  */
 
+import { equipped, finishDistrictDay } from '../journey/district.js';
 import { checkForEvent } from '../events.js';
 import { getDayRng } from '../events/dayRng.js';
 import { runDaySituation } from '../journey/daySituation.js';
@@ -1287,6 +1288,7 @@ export async function runPermittingDay(game) {
     const { primary, support } = buildActionOptions(journey);
 
     let actionId = await presentDayCard(ui, {
+      work: true,
       dayHeader: buildPermittingDayHeader(journey),
       statusLine: buildPermittingStatusLine(journey),
       label: 'THE MORNING QUEUE',
@@ -2056,10 +2058,10 @@ function applyProtagonistCost(journey, costs) {
   if (!journey.protagonist) return;
 
   if (costs.energy) {
-    journey.protagonist.energy = Math.max(0, journey.protagonist.energy - costs.energy);
+    journey.protagonist.energy = Math.max(0, journey.protagonist.energy - Math.max(0, costs.energy - (equipped(journey, 'forms') ? 3 : 0)));
   }
   if (costs.stress) {
-    journey.protagonist.stress = Math.min(100, journey.protagonist.stress + costs.stress);
+    journey.protagonist.stress = Math.min(100, journey.protagonist.stress + Math.max(0, costs.stress - (equipped(journey, 'headset') ? 2 : 0)));
   }
 }
 
@@ -2137,6 +2139,7 @@ async function endOfDayProcessing(game, meetingsToday, crisisMode, progressBefor
 
     // Advance to next day
     journey.day++;
+    finishDistrictDay(journey, ui);
     closeDeskDay(journey);
     startDay(journey);
     journey.currentPhase = getDeskPhase(journey);

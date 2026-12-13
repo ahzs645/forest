@@ -9,6 +9,7 @@
  * with the deployments as the story of how it got there.
  */
 
+import { archiveDistrict, awardDistrictStars, deployDistrict, restorationBonus, startDistrictDay } from '../journey/district.js';
 import { FORESTER_ROLES, OPERATING_AREAS } from '../data/index.js';
 import { generateCrew } from '../crew.js';
 import { createJourney } from '../journey.js';
@@ -809,40 +810,74 @@ async function runCampaignInner(game) {
     saveCampaign(game, campaign);
   }
 
-  while (campaign.seasonIndex < CAMPAIGN_SEASONS.length) {
-    const season = CAMPAIGN_SEASONS[campaign.seasonIndex];
-    const completed = await runCampaignSeason(game, campaign, season);
-    if (!completed) return; // crash recovery path already handled
+  for (;;) {
+    while (campaign.seasonIndex < CAMPAIGN_SEASONS.length) {
+      const season = CAMPAIGN_SEASONS[campaign.seasonIndex];
+      const completed = await runCampaignSeason(game, campaign, season);
+      if (!completed) return; // crash recovery path already handled
 
-    campaign.seasonIndex += 1;
-    campaign.activeJourney = null;
-    campaign.stanceIndex = null;
-    campaign.rngState = campaign.rng.state();
+      campaign.seasonIndex += 1;
+      campaign.activeJourney = null;
+      campaign.stanceIndex = null;
+      campaign.rngState = campaign.rng.state();
+      saveCampaign(game, campaign);
+    }
+
+    // One service-record entry per year (docs/unified_campaign.md), filed before
+    // the review so a reload on the year-end card cannot file it twice. The
+    // grade is kept with the save, so the review shows the tier that was filed.
+    if (!campaign.recorded) {
+      campaign.grade = gradeCampaignYear(campaign.yearMetrics, countDelivered(campaign));
+      if (campaign.district?.target && campaign.grade.delivered >= campaign.district.target) {
+        awardDistrictStars(campaign.district, 3);
+      }
+      recordCampaignYear(campaign);
+      campaign.recorded = true;
+      saveCampaign(game, campaign);
+    }
+
+    const result = await showYearEnd(ui, campaign);
+    if (!result.continueCareer) {
+      clearCampaign();
+      return result;
+    }
+    campaign = nextCampaignYear(campaign);
     saveCampaign(game, campaign);
   }
+}
 
-  // One service-record entry per year (docs/unified_campaign.md), filed before
-  // the review so a reload on the year-end card cannot file it twice. The
-  // grade is kept with the save, so the review shows the tier that was filed.
-  if (!campaign.recorded) {
-    campaign.grade = gradeCampaignYear(campaign.yearMetrics, countDelivered(campaign));
-    recordCampaignYear(campaign);
-    campaign.recorded = true;
-    saveCampaign(game, campaign);
+// A new file each spring. Only the district, a fraction of the year-end
+// metrics and the last five reviews follow the player into the new year.
+export function nextCampaignYear(previous) {
+  const { crewName, areaId, areaName, difficulty, grade, yearMetrics } = previous;
+  const seed = ((previous.rngState ?? previous.seed) + 0x9e3779b9) >>> 0;
+  const year = previous.year || 1;
+  const delivered = grade?.delivered ?? countDelivered(previous);
+  const district = previous.district || { stars: 0, earned: 0, kit: [], people: {}, grove: 0 };
+  const history = [...(previous.yearHistory || []), { year, delivered, tier: grade?.tier, grove: district.grove }].slice(-5);
+  const opening = { ...YEAR_START_METRICS };
+  for (const key of Object.keys(opening)) {
+    opening[key] += Math.round(((yearMetrics[key] ?? 50) - 50) / 5);
   }
+  opening.forestHealth += restorationBonus(district);
+  return {
+    version: 1, crewName, areaId, areaName, difficulty, seed, rng: makeRng(seed), rngState: seed,
+    year: year + 1, yearHistory: history, seasonIndex: 0, yearMetrics: opening,
+    history: [], flags: {}, pendingIssues: [], discoveryTags: [], seasonLog: [],
+    activeJourney: null, stanceIndex: null,
+    district: { ...district, year: year + 1, openingHabitat: district.restored || 0, target: Math.min(4, delivered + 1) },
+  };
 
-  const result = await showYearEnd(ui, campaign);
-  clearCampaign();
-  return result;
 }
 
 /** Where a saved year stands, for the resume card and LOAD DATA. */
 export function describeCampaignProgress(campaign) {
   const total = CAMPAIGN_SEASONS.length;
   const index = Math.max(0, Number(campaign?.seasonIndex) || 0);
-  if (index >= total) return `Year in Review (all ${total} seasons played)`;
+  const prefix = campaign?.year > 1 ? `Year ${campaign.year} · ` : '';
+  if (index >= total) return `${prefix}Year in Review (all ${total} seasons played)`;
   const day = Number(campaign?.activeJourney?.day) || 0;
-  return `${CAMPAIGN_SEASONS[index].label}${day ? `, day ${day}` : ''} (season ${index + 1} of ${total})`;
+  return `${prefix}${CAMPAIGN_SEASONS[index].label}${day ? `, day ${day}` : ''} (season ${index + 1} of ${total})`;
 }
 
 /**
@@ -965,7 +1000,7 @@ async function runCampaignSeason(game, campaign, season) {
     setExpeditionChromeHidden(true);
     const journeyType = getSeasonJourneyType(season);
     const stanceIndex = await promptSeasonalCard(ui, {
-      cardLabel: `${season.label} · Season ${campaign.seasonIndex + 1} of 4`,
+      cardLabel: `${campaign.year > 1 ? 'Year ' + campaign.year + ' · ' : ''}${season.label} · Season ${campaign.seasonIndex + 1} of 4`,
       title: `${season.label}: ${season.title}`,
       description: describeSeasonSituation(campaign, season),
       context: `You take the ${FORESTER_ROLES.find((r) => r.id === season.roleId)?.name || season.roleId} seat this season. The deployment is condensed — a season's worth of work in a tight window — and what it does feeds the year's meters at the season review.`,
@@ -1024,6 +1059,13 @@ async function runCampaignSeason(game, campaign, season) {
       journey.discoveryTags = [...campaign.discoveryTags];
     }
     const carryLines = applySeasonCarryForward(campaign, season, journey);
+    deployDistrict(journey, campaign.district);
+    if (campaign.district?.grove) carryLines.push(`${campaign.district.grove} inspected ${campaign.district.grove === 1 ? 'block is' : 'blocks are'} growing in your district.`);
+    const revisit = journey.program?.fill?.[0];
+    if (revisit?.priorQuality) carryLines.push(`${revisit.id} scored ${revisit.priorQuality}% last spring. Return to fill ${revisit.trees.toLocaleString()} gaps.`);
+    if (campaign.district?.target && campaign.seasonIndex === 0) {
+      carryLines.push(`Year ${campaign.year} challenge · Deliver ${campaign.district.target}/4 seasons for 3 ★. Last year's results shaped the opening meters.`);
+    }
     // The year's shortcuts follow the forester into the next seat: watch
     // flags, open files, taken acts, and any determination still to land.
     carryLines.push(...carryShortcutsIntoJourney(campaign, journey));
@@ -1034,6 +1076,7 @@ async function runCampaignSeason(game, campaign, season) {
     checkpointMorning(game, campaign, journey);
 
     ui.clear();
+    renderMetricStrip(ui, gsSeason);
     ui.writeHeader(`DEPLOYMENT: ${season.title.toUpperCase()}`);
     for (const line of carryLines) ui.writeWarning(line);
     ui.write(stance.perkLine(journey.journeyType), 'term-dim');
@@ -1055,6 +1098,7 @@ async function runCampaignSeason(game, campaign, season) {
       ui.campaignBanner = `CAMPAIGN · ${season.label} ${campaign.seasonIndex + 1}/4 · Year: `
         + `Progress ${Math.round(m.progress)} · Forest ${Math.round(m.forestHealth)} · Relations ${Math.round(m.relationships)} `
         + `· Compliance ${Math.round(m.compliance)} · Budget ${Math.round(m.budget)}`;
+      startDistrictDay(journey);
       ui.updateAllStatus(journey);
       ensureDaySeed(journey);
 
@@ -1235,6 +1279,7 @@ async function runCampaignSeason(game, campaign, season) {
     ? `On to ${CAMPAIGN_SEASONS[campaign.seasonIndex + 1].label}`
     : 'Close out the year');
 
+  campaign.district = archiveDistrict(journey);
   campaign.seasonLog.push({
     id: season.id,
     season: season.label,
@@ -1302,7 +1347,13 @@ async function showYearEnd(ui, campaign) {
   const { body, reasons } = describeYearEnd(grade);
 
   const summary = {
-    heading: 'YEAR IN REVIEW',
+    heading: campaign.year > 1 ? `YEAR IN REVIEW · ${campaign.year}` : 'YEAR IN REVIEW',
+    bullets: [
+      `${campaign.district?.grove || 0} inspected blocks growing · ${campaign.district?.stars || 0} ★ banked. Gear and trust carry into next spring.`,
+      ...(campaign.district?.restored ? [`${campaign.district.restored} ha restored so far · Forest health +${restorationBonus(campaign.district)} next spring.`] : []),
+      ...(campaign.district?.target ? [`Challenge · ${delivered}/${campaign.district.target} seasons delivered. ${delivered >= campaign.district.target ? 'Earned 3 ★.' : 'Target missed.'}`] : []),
+    ],
+    highlights: (campaign.yearHistory || []).map(h => `Year ${h.year} · ${h.delivered}/4 delivered · ${h.grove} blocks growing`),
     tier,
     body: `${body} The year goes on your service record — look for its tree at the district office.`,
     scoreReasons: reasons,
@@ -1312,6 +1363,8 @@ async function showYearEnd(ui, campaign) {
   };
 
   const gsLike = { metrics, round: 4, totalRounds: 4, roleDisplayName: 'Campaign year' };
-  await promptSummaryCard(ui, summary, ['Return to the district office'], gsLike);
-  return { tier, yearMetrics: { ...metrics }, seasonLog: campaign.seasonLog, delivered };
+  const choice = await promptSummaryCard(ui, summary, [
+    'Return to the district office', `Continue to Year ${(campaign.year || 1) + 1}`
+  ], gsLike);
+  return { continueCareer: choice === 1, tier, yearMetrics: { ...metrics }, seasonLog: campaign.seasonLog, delivered };
 }

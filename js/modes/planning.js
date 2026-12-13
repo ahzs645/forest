@@ -5,6 +5,7 @@
  * area, decided by the District Manager. One-action days with values tradeoffs.
  */
 
+import { equipped, finishDistrictDay } from '../journey/district.js';
 import { checkForEvent } from '../events.js';
 import { runDaySituation } from '../journey/daySituation.js';
 import { presentDayCard, formatStatusLine } from '../journey/dayCard.js';
@@ -957,6 +958,7 @@ export async function runPlanningDay(game) {
       : null;
 
     let chosen = await presentDayCard(ui, {
+      work: true,
       dayHeader: Number.isFinite(journey.deadline)
         ? `DAY ${journey.day} of ${journey.deadline} - STRATEGIC PLANNING`
         : `DAY ${journey.day} - STRATEGIC PLANNING`,
@@ -1715,7 +1717,7 @@ export async function processAction(game, actionValue, seasonInfo = null) {
 
     case 'gather_data': {
       const recoveryRun = journey.plan.phase === 'ministerial_approval';
-      journey.plan.dataCompleteness = Math.min(100, journey.plan.dataCompleteness + DAY_OF_DATA);
+      journey.plan.dataCompleteness = Math.min(100, journey.plan.dataCompleteness + DAY_OF_DATA + (equipped(journey, 'tablet') ? 5 : 0));
       if (discoveryTags.length > 0) {
         const bonus = Math.min(3, discoveryTags.length);
         journey.plan.dataCompleteness = Math.min(100, journey.plan.dataCompleteness + bonus);
@@ -2210,7 +2212,8 @@ async function advanceToNextDay(game) {
 
   // District goodwill moves only on district-facing actions and events; the
   // daily cost of a planning file is money.
-  journey.resources.budget = Math.max(0, journey.resources.budget - PLANNING_DAILY_BURN);
+  const burn = PLANNING_DAILY_BURN - (equipped(journey, 'archive') ? 100 : 0);
+  journey.resources.budget = Math.max(0, journey.resources.budget - burn);
 
   const daysRemainingBeforeAdvance = Number.isFinite(journey.deadline)
     ? journey.deadline - journey.day
@@ -2251,6 +2254,7 @@ async function advanceToNextDay(game) {
   }
 
   journey.day++;
+  finishDistrictDay(journey, ui);
   closeDeskDay(journey);
   startDay(journey);
 
@@ -2290,7 +2294,7 @@ async function advanceToNextDay(game) {
     }
   }
 
-  ui.write(`Planning team burn: -$${PLANNING_DAILY_BURN}.`);
+  ui.write(`Planning team burn: -$${burn}.`);
 }
 
 /**

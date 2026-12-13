@@ -186,8 +186,12 @@ test('Modern on a phone stacks every decision card instead of hiding them sidewa
   await startRecce(page);
   const overflow = await page.locator('#choices').evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
-  const logHeight = await page.locator('#terminal').evaluate((el) => el.clientHeight);
-  expect(logHeight).toBeGreaterThanOrEqual(90);
+  const summary = page.locator('#day-summary');
+  await expect(summary).toBeInViewport();
+  expect(await summary.evaluate((el) => el.clientHeight)).toBeGreaterThanOrEqual(90);
+  await page.click('#play-top button');
+  await page.locator('.play-menu').getByText('Field log').click();
+  await expect(page.locator('.play-log')).toContainText('QUIET SHIFT');
 });
 
 test('spring day one resumes the same seeded shift, crew and stance on a short screen', async ({ page }) => {
@@ -201,17 +205,18 @@ test('spring day one resumes the same seeded shift, crew and stance on a short s
   await page.fill('#text-input', 'Cedar');
   await page.click('#submit-btn');
   await options.filter({ hasText: 'Run it careful' }).click();
+  await page.click('#modal-actions .primary');
   await expect(options.filter({ hasText: 'Move out' })).toBeVisible();
   const readSave = () => page.evaluate(() => JSON.parse(localStorage.getItem('bcft.campaign.v1')));
   const first = await readSave();
   expect(first.stanceIndex).toBe(0);
   expect(first.activeJourney.daySeed.day).toBe(1);
   await options.filter({ hasText: 'Move out' }).click();
-  const plant = options.filter({ hasText: "Plant (this year's blocks)" }).first();
+  const plant = options.filter({ hasText: 'Plant seedlings' }).first();
   await expect(plant).toBeVisible();
-  await expect(page.locator('.trail-picture')).toBeHidden();
-  await expect(page.locator('.strip-meter-text')).toContainText('Planting');
-  await expect(page.locator('#terminal .term-anchor').last()).toBeInViewport();
+  await expect(page.locator('.trail-picture')).toBeInViewport();
+  await expect(page.locator('.day-goal')).toContainText('blocks planted');
+  await expect(page.locator('#day-summary')).toBeInViewport();
   const shift = () => page.evaluate(() => {
     const { companyName, day, resources, daySeed } = window.__forestGame.journey;
     return { companyName, day, resources, daySeed, choices: document.querySelector('#choices').innerText };
@@ -219,7 +224,8 @@ test('spring day one resumes the same seeded shift, crew and stance on a short s
   const before = await shift();
   expect(before.companyName).toBe('Cedar');
   expect(before.daySeed).toEqual(first.activeJourney.daySeed);
-  await page.click('#restart-btn');
+  await page.click('#play-top button');
+  await page.locator('.play-menu').getByText('Leave game').click();
   await page.getByText('Save & return to district office').click();
   await page.click('#load-game-btn');
   await page.locator('#modal-actions').getByText('Resume Campaign', { exact: true }).click();
@@ -228,9 +234,11 @@ test('spring day one resumes the same seeded shift, crew and stance on a short s
   expect(await shift()).toEqual(before);
   expect((await readSave()).yearMetrics).toEqual(first.yearMetrics);
   await plant.click();
+  await page.getByRole('button', { name: 'Start planting' }).click();
   await options.filter({ hasText: 'Continue' }).first().click();
   await expect.poll(async () => (await readSave()).activeJourney.daySeed.day).toBe(2);
-  await expect(page.locator('#terminal .term-anchor').last()).toBeInViewport();
+  await expect(page.locator('#play-top')).toContainText('Day 2');
+  await expect(page.locator('#terminal .term-anchor:visible, #day-summary:visible').last()).toBeInViewport();
   expect(await page.evaluate(() => localStorage.getItem('bcft.activeRun.v1'))).toBeNull();
 });
 

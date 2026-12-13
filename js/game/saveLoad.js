@@ -268,3 +268,17 @@ export function findUnreadableSaves() {
   }
   return found;
 }
+
+// Keep the original checkpoint intact. In particular, a purchase must
+// never save a partly resolved event, charge its costs twice or transfer
+// a reward back to the morning before it was earned.
+export function saveDistrictChoices(journey) {
+  const d = journey.district;
+  if (!d?.start || d.start.day === d.closed || !journey.daySeed) return false;
+  const campaign = journey.campaignStartMetrics ? readCampaignSave().data : null;
+  const saved = journey.campaignStartMetrics ? campaign?.activeJourney : loadActiveRun();
+  if (!saved || saved.day !== journey.day || saved.daySeed?.seed !== journey.daySeed.seed
+    || saved.journeyType !== journey.journeyType || saved.areaId !== journey.areaId) return false;
+  saved.district = d;
+  return campaign ? saveCampaignState(campaign) : saveActiveRun(saved);
+}

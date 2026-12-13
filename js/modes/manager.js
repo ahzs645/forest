@@ -11,6 +11,7 @@
  * quarterly board reviews after months 3, 6, 9 and 12.
  */
 
+import { equipped, finishDistrictDay } from '../journey/district.js';
 import { checkForEvent } from "../events.js";
 import { getDayRng } from '../events/dayRng.js';
 import { describeEffectChips } from '../events/display.js';
@@ -798,6 +799,7 @@ async function runOperatingPlan(game) {
   const postureRes = await ui.promptChoice(
     "Set the year's operating posture with the woodlands team:",
     postureOptions,
+    { work: true },
   );
   const posture = getOperatingPosture(postureRes.value);
   journey.ceo = {
@@ -820,6 +822,7 @@ async function runOperatingPlan(game) {
   const certOptions = certificationsData.certifications.map((cert) => ({
     label: `${cert.name} - $${cert.initial_cost.toLocaleString()} up front, $${cert.annual_cost.toLocaleString()}/yr, +$${formatRate(certificationPremium(ledger, cert))}/m³ once certified`,
     value: cert.id,
+    shortLabel: cert.name,
     hint: `${monthName(REGISTRATION_AUDIT_MONTH)} audit wants ${describeRequirements(cert)}. ${cert.description}`,
   }));
   // A standard costs more than its premium earns in the year it is booked;
@@ -854,6 +857,7 @@ async function runOperatingPlan(game) {
 
   journey.flags.managerInitComplete = true;
   journey.day++;
+  finishDistrictDay(journey, ui);
   syncCalendarSeason(journey);
   ui.updateAllStatus(journey);
   updateManagerMissionStatus(ui, journey);
@@ -1697,6 +1701,7 @@ async function endOfManagerDay(game, progressBeforeDay) {
   applyPostureInitiative(ui, journey);
 
   journey.day++;
+  finishDistrictDay(journey, ui);
   syncCalendarSeason(journey);
   ui.updateAllStatus(journey);
 
@@ -1828,6 +1833,7 @@ function runMonthlyLedger(ui, journey, { carryIn = false } = {}) {
   const stumpage = stumpageRate(ledger);
   const premium = earningCertifications(journey).reduce((sum, cert) => sum + certificationPremium(ledger, cert), 0);
   const cost = ledger.loggingHaul
+    - (equipped(journey, 'routing') ? 1 : 0)
     + (carryIn ? 0 : Number(journey.ceo?.costPerM3) || 0)
     + (ledger.costShiftPerM3 || 0)
     + (carryIn ? 0 : Number(ledger.monthCostShift) || 0)
@@ -1837,7 +1843,8 @@ function runMonthlyLedger(ui, journey, { carryIn = false } = {}) {
   const revenue = Math.round(delivered * margin);
   const certCost = Math.round(activeCertifications(journey).reduce((sum, cert) => sum + (Number(cert.annual_cost) || 0), 0) / 12);
   const standby = pace.standbyPerMonth;
-  const net = revenue - ledger.overhead - certCost - standby - catchUpCost;
+  const overhead = ledger.overhead - (equipped(journey, 'depot') ? 10000 : 0);
+  const net = revenue - overhead - certCost - standby - catchUpCost;
 
   ledger.deliveredYtd += delivered;
   // What the treasury could not cover, so a bankrupt month still reconciles on screen.
@@ -1845,7 +1852,7 @@ function runMonthlyLedger(ui, journey, { carryIn = false } = {}) {
   journey.resources.budget = Math.max(0, journey.resources.budget + net);
   ledger.months.push({
     month, planned, delivered, logPrice: ledger.logPrice, premium, stumpage, cost,
-    margin, revenue, overhead: ledger.overhead, certCost, standby, catchUpCost, net,
+    margin, revenue, overhead, certCost, standby, catchUpCost, net,
     treasury: Math.round(journey.resources.budget),
   });
 
@@ -1860,7 +1867,7 @@ function runMonthlyLedger(ui, journey, { carryIn = false } = {}) {
   ].filter(Boolean);
   const deliveredLine = `Delivered: ${delivered.toLocaleString()} m³ (plan ${planned.toLocaleString()}${volumeNotes.length ? `, ${volumeNotes.join(', ')}` : ''}; year to date ${Math.round(ledger.deliveredYtd).toLocaleString()} / ${ledger.aac.toLocaleString()} m³ AAC)`;
   const marginLine = `Log price $${ledger.logPrice}${premium ? ` + $${formatRate(premium)} certified premium` : ''} - stumpage $${stumpage} - logging & haul $${formatRate(cost)} = ${margin < 0 ? '-' : ''}$${formatRate(Math.abs(margin))}/m³ margin -> ${formatSignedDollars(revenue)}`;
-  const chargesLine = `Overhead -$${ledger.overhead.toLocaleString()}${certCost ? ` · certification -$${certCost.toLocaleString()}` : ''}${standby ? ` · standby -$${standby.toLocaleString()}` : ''}${catchUpCost ? ` · catch-up overtime -$${catchUpCost.toLocaleString()}` : ''}`;
+  const chargesLine = `Overhead -$${overhead.toLocaleString()}${certCost ? ` · certification -$${certCost.toLocaleString()}` : ''}${standby ? ` · standby -$${standby.toLocaleString()}` : ''}${catchUpCost ? ` · catch-up overtime -$${catchUpCost.toLocaleString()}` : ''}`;
   const netLine = `Net ${formatSignedDollars(net)} -> treasury ${formatDollars(journey.resources.budget)}${shortfall ? ` (${formatDollars(shortfall)} it could not cover)` : ''}`;
   ui.write(deliveredLine);
   ui.write(marginLine);

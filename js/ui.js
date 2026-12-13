@@ -27,7 +27,9 @@ import {
   attachFrame
 } from './ui/index.js';
 import { GridView } from './gridview/gridView.js';
+import { MobilePlay } from './ui/mobilePlay.js';
 import { TrailView } from './ui/trailView.js';
+import { DistrictView } from './ui/districtView.js';
 
 /**
  * TerminalUI Class
@@ -37,6 +39,8 @@ export class TerminalUI {
   constructor() {
     this._initDOMReferences();
     this.trailView = this.terminal ? new TrailView(this.terminal) : null;
+    this.mobile = this.terminal ? new MobilePlay(this) : null;
+    this.districtView = this.terminal ? new DistrictView(this) : null;
     this._initState();
     this._initEventListeners();
     this._initLandingScreen();
@@ -408,6 +412,9 @@ export class TerminalUI {
         } else if (this._isPanelOpen) {
           e.preventDefault();
           this.closeStatusPanel();
+        } else if (this.mobile?.groupOpen) {
+          e.preventDefault();
+          this.mobile.showGroup(false);
         }
       }
     });
@@ -507,6 +514,7 @@ export class TerminalUI {
     // Field radio ambience follows the journey (weather / desk)
     this.updateRadioFromJourney(journey);
     this.trailView?.update(journey, this._calculateProgress(journey));
+    this.districtView?.sync(journey);
 
     // Update modern mode UI elements
     if (displayMode.isModern()) {

@@ -10,6 +10,8 @@
  * and per hectare; the crew checks it and signs for it.
  */
 
+import { percent } from '../journey/districtMap.js';
+import { equipped, finishDistrictDay } from '../journey/district.js';
 import { checkForEvent } from '../events.js';
 import { getDayRng } from '../events/dayRng.js';
 import { runDaySituation, situationWeight } from '../journey/daySituation.js';
@@ -369,6 +371,7 @@ export async function runSilvicultureDay(game) {
     const actionOptions = buildSilvicultureActions(journey, currentSeason, seasonMods, silvicultureState, zoneProfile);
 
     const actionId = await presentDayCard(ui, {
+      work: true,
       dayHeader: buildSilvicultureDayHeader(journey),
       statusLine: buildSilvicultureStatusLine(journey),
       label: 'MORNING CHECK-INS',
@@ -429,6 +432,7 @@ export async function runSilvicultureDay(game) {
   // Program schedule banked by events (never planted blocks): a day ahead
   // buys the release crew an extra shift, a day behind costs crew-days.
   settleProgramSchedule(journey, ui);
+  finishDistrictDay(journey, ui);
 
   // Contractor walkoffs (below 10 morale)
   for (const contractor of journey.contractors) {
@@ -474,7 +478,8 @@ export async function runSilvicultureDay(game) {
     : contractorHint > 0
       ? `Continue... (Day ${journey.day}, ${nextSeasonInfo?.name || ''}, ${contractorHint} unhappy contractor${contractorHint > 1 ? 's' : ''})`
       : `Continue... (Day ${journey.day}, ${nextSeasonInfo?.name || ''})`;
-  await ui.promptChoice('', [{ label: continueLabel, value: 'next' }]);
+  const shortLabel = !seasonOver && !contractorHint ? 'Continue' : continueLabel;
+  await ui.promptChoice('', [{ label: continueLabel, shortLabel, value: 'next' }]);
 }
 
 function nextSeasonInfoOf(journey) {
@@ -917,7 +922,21 @@ function buildSilvicultureActions(journey, currentSeason, seasonMods, silvicultu
       journey.resources.seedlings > 0 &&
       journey.resources.contractorCapacity > 0) {
     const seasonNote = plantingEff >= 1.2 ? ' (planting window)' : plantingEff < 1.0 ? ' (off-season)' : '';
+    const planters = getSilvicultureTaskContractors(journey, zoneProfile, 'plant', false);
+    const contractor = planters[0];
+    const rate = Number(contractor?.pricePerTree) || 0.32;
     actionOptions.push({
+      preview: {
+        summary: `${currentBlock.status === 'planting' ? 'Continue planting' : 'Send the planters to'} ${currentBlock.id}. Inspect each finished block before moving on.`,
+        facts: [
+          ['Time', '1 day'],
+          ['Block', `${currentBlock.ha} ha · ${currentBlock.speciesMix}`],
+          ['Crew', planters.map(c => c.name).join(', ')],
+          ['Rate', `$${rate.toFixed(2)} per tree`],
+          ['Holdback', `${Number(contractor?.holdbackPct) || 0}% until inspection`],
+        ],
+        confirm: currentBlock.status === 'planting' ? 'Keep planting' : 'Start planting'
+      },
       label: `Plant (this year's blocks)${seasonNote}`,
       description: `Send the planting contractor onto ${currentBlock.status === 'planting' ? 'the rest of' : 'the next block of this year\'s program,'} ${currentBlock.id} (${currentBlock.ha} ha, ${currentBlock.speciesMix}) - ${getSilvicultureTaskSummary(journey, zoneProfile, 'plant')}`,
       value: 'plant'
@@ -929,6 +948,15 @@ function buildSilvicultureActions(journey, currentSeason, seasonMods, silvicultu
   // Planting quality inspection (this year's blocks): your own crew walks it.
   if (awaitingInspection) {
     actionOptions.push({
+      preview: {
+        summary: `Walk ${awaitingInspection.id} to check spacing, planting depth and roots. A clean pass releases the final payment.`,
+        facts: [
+          ['Time', '1 day'],
+          ['Inspector', describeInspectionTeam(journey)],
+          ['Held back', formatMoney(awaitingInspection.holdback || 0)],
+        ],
+        confirm: 'Inspect block',
+      },
       label: 'Planting quality inspection (this year\'s blocks)',
       description: `Walk quality plots on ${awaitingInspection.id}, ${describePlantedWhen(journey, awaitingInspection)}: spacing, depth, J-roots, % excess. Payment holdback rides on it - ${describeInspectionTeam(journey)}`,
       value: 'inspect'
@@ -941,17 +969,31 @@ function buildSilvicultureActions(journey, currentSeason, seasonMods, silvicultu
       plantingEff > 0 &&
       journey.resources.seedlings > 0 &&
       journey.resources.contractorCapacity > 0) {
+    const fillCrew = getSilvicultureTaskContractors(journey, zoneProfile, 'fill', false);
+    const trees = Math.min(fillOpening.trees, journey.resources.seedlings);
+    const price = (Number(fillCrew[0]?.pricePerTree) || 0.32) + FILL_PRICE_PREMIUM;
     actionOptions.push(awaitingInspection
       // The planters wait on the plots before they go anywhere else; the
       // task stays on the card with the reason instead of vanishing.
       ? {
         label: 'Fill plant (last year\'s blocks)',
+        disabledHint: `Inspect ${awaitingInspection.id} first`,
         description: `Waits for the quality plots on ${awaitingInspection.id}: the planters go nowhere else until they are walked.`,
         value: 'fill',
         disabled: true,
       }
       : {
         label: 'Fill plant (last year\'s blocks)',
+        preview: {
+          summary: `Replace seedlings that didn’t survive on ${fillOpening.id} last year.`,
+          facts: [
+            ['Time', '1 day'],
+            ['Seedlings', trees.toLocaleString()],
+            ['Rate', `$${price.toFixed(2)} per tree`],
+            ['Invoice', formatMoney(Math.round(trees * price))],
+          ],
+          confirm: 'Replant gaps',
+        },
         description: `Top up ${fillOpening.id} (${fillOpening.year}, ${fillOpening.ha} ha) where the year-1 survival survey fell to ${fillOpening.stockedSph} sph against MSS ${fillOpening.mss} - ${fillOpening.trees.toLocaleString()} trees; ${getSilvicultureTaskSummary(journey, zoneProfile, 'fill')}`,
         value: 'fill'
       });
@@ -968,6 +1010,15 @@ function buildSilvicultureActions(journey, currentSeason, seasonMods, silvicultu
       currentSeason !== 'winter') {
     const seasonNote = brushingEff >= 1.2 ? ' (release window)' : '';
     actionOptions.push({
+      preview: {
+        summary: `Give young trees more light on ${brushOpening.id}. Choose a treatment and see its cost next.`,
+        facts: [
+          ['Area left', `${Math.round(brushOpening.ha - brushOpening.treated)} ha`],
+          ['Manual', `~$${BRUSH_RATES.manual} per ha`],
+          ['Cylinder', `~$${BRUSH_RATES.cylinder} per ha`],
+        ],
+        confirm: 'See treatments',
+      },
       label: `Brush (release the older stands)${seasonNote}`,
       description: `Release the older plantations from ${describeBrush(journey)} before they lose the height race; next up ${brushOpening.id} (${brushOpening.year}, ${Math.round(brushOpening.ha - brushOpening.treated)} ha left)${brushOpening.fgId ? ', a free-growing candidate' : ''} - ${getSilvicultureTaskSummary(journey, zoneProfile, 'brush')}`,
       value: 'brush'
@@ -981,7 +1032,19 @@ function buildSilvicultureActions(journey, currentSeason, seasonMods, silvicultu
     const seasonNote = surveyEff >= 1.2 ? ' (survey window)' : '';
     const surveyable = getSurveyableOpening(journey);
     if (surveyable) {
+      const surveyor = getSilvicultureTaskContractors(journey, zoneProfile, 'survey', false)
+        .find(c => contractorHasCert(c, 'surveyor-accredited'));
       actionOptions.push({
+        preview: {
+          summary: `Check whether the trees on ${surveyable.id} are healthy, well spaced and clear of brush.`,
+          facts: [
+            ['Time', '1 day'],
+            ['Area', `${surveyable.ha} ha`],
+            ['Surveyor', surveyor?.name || 'Your crew'],
+            ['Day rate', formatMoney(surveyor ? Number(surveyor.dayRate) || SURVEY_DAY_RATE : 0)],
+          ],
+          confirm: 'Start survey',
+        },
         label: `Free-growing survey (${describeFgYears(program)} openings)${seasonNote}`,
         description: `Assess ${surveyable.id} (${surveyable.year}, ${surveyable.ha} ha) against the site plan's stocking standard: well-spaced, healthy, acceptable species, free of competition${getVegetationPressure(journey) > 0.25 ? '. The release program is behind the calendar and the plots will read the brush' : ''} - ${getSilvicultureTaskSummary(journey, zoneProfile, 'survey')}`,
         value: 'survey'
@@ -1214,7 +1277,8 @@ async function handlePlanting(game, seasonMods, silvicultureState, zoneProfile) 
     return holdChosenTask(ui, journey, 'plant', 'No planting contractor is available. Put an available crew on the block first.');
   }
 
-  const output = estimatePlantingOutput(crew, pressure, plantingEff);
+  const baseOutput = estimatePlantingOutput(crew, pressure, plantingEff);
+  const output = equipped(journey, 'carts') ? Math.round(baseOutput * 1.12) : baseOutput;
   const remainingAllocation = Math.max(0, journey.planting.seedlingsAllocated - journey.planting.seedlingsPlanted);
   let toPlant = Math.min(output, journey.resources.seedlings, remainingAllocation);
   if (toPlant <= 0) {
@@ -1265,8 +1329,13 @@ async function handlePlanting(game, seasonMods, silvicultureState, zoneProfile) 
     ui.write(`${describeBlock(block)}: ${block.planted.toLocaleString()} of ${block.trees.toLocaleString()} planted (${Math.round((block.planted / block.trees) * 100)}%).`);
   }
   ui.write(`${contractor.name}: ${planted.toLocaleString()} trees at $${price.toFixed(2)}/tree - invoice $${invoice.toLocaleString()}${holdbackPct ? `, $${holdback.toLocaleString()} held back pending plots` : ''}.`);
+  ui.writeSummary?.(`${planted.toLocaleString()} trees planted`, [
+    ...(planted > baseOutput ? [`Carts · ${(planted - baseOutput).toLocaleString()} extra trees`] : []),
+    ...touched.map(block => `${block.id} · ${percent(block.planted / block.trees)}% planted`),
+    `${formatMoney(invoice)} invoiced${holdback ? ` · ${formatMoney(holdback)} held for inspection` : ''}`,
+  ]);
   if (journey.day <= 7 && plantingEff >= 1.2) {
-    ui.writePositive('Early-season ground: cool soil, moisture in the rooting zone, the planters hit their numbers.');
+    ui.write('[+] Early-season ground: cool soil, moisture in the rooting zone, the planters hit their numbers.', 'term-positive report-detail');
   } else if (plantingEff < 1.0 && plantingEff > 0) {
     ui.writeWarning('Off-season planting: hot, dry ground slows the crew and stresses the stock.');
   }
@@ -1318,7 +1387,7 @@ async function handleQualityInspection(game, seasonMods, silvicultureState, zone
   const noise = hasChecker ? Math.round(-4 + Math.random() * 7) : Math.round(-6 + Math.random() * 9);
   const wetDrag = Math.round(pressure.survivalPenalty * 40);
   const fatigueDrag = contractorState && contractorState.fatigue >= 4 ? 3 : 0;
-  const lift = Number(silvicultureState.qualityLift) || 0;
+  const lift = (Number(silvicultureState.qualityLift) || 0) + (equipped(journey, 'gauges') ? 3 : 0);
   const penalty = Number(silvicultureState.qualityPenaltyNext) || 0;
   const quality = Math.max(70, Math.min(99, Math.round((Number(contractor?.qualityPct) || 92) + noise - wetDrag - fatigueDrag + lift - penalty)));
   silvicultureState.qualityPenaltyNext = 0;
@@ -1344,6 +1413,10 @@ async function handleQualityInspection(game, seasonMods, silvicultureState, zone
   }
   ui.write(`${describeBlock(block)}: ${quality}% quality on ${hasChecker ? 'your checker\'s' : 'your'} plots - spacing ${spacingSph.toLocaleString()} sph against ${block.sph.toLocaleString()} target, ${jRoots}% J-roots, ${excess}% excess.`);
 
+  ui.writeSummary?.(`${block.id} · ${quality}% quality`, [
+    `${spacingSph.toLocaleString()} stems per hectare against a target of ${block.sph.toLocaleString()}.`,
+    `${jRoots}% bent roots · ${excess}% excess planting`,
+  ]);
   const holdback = block.holdback || 0;
   if (quality >= 90) {
     journey.resources.budget -= holdback;
@@ -1416,6 +1489,10 @@ async function handleFillPlanting(game, seasonMods, silvicultureState, zoneProfi
 
   ui.write(`Fill plant on ${opening.id} (${opening.year}, ${opening.ha} ha): ${trees.toLocaleString()} trees into the gaps take the opening from ${opening.stockedSph} sph back above MSS ${opening.mss}.`);
   ui.write(`${contractor.name}: fill work at $${price.toFixed(2)}/tree - invoice $${invoice.toLocaleString()}.`);
+  ui.writeSummary?.(`${trees.toLocaleString()} trees replanted`, [
+    `${opening.id} · ${opening.ha} ha`,
+    `${formatMoney(invoice)} invoiced by ${contractor.name}.`,
+  ]);
   if (output < trees) {
     ui.write('Fill work is slow walking: the crew hunts gaps between live seedlings instead of planting lines.');
   }
@@ -1601,6 +1678,7 @@ async function handleBrushTreatment(game, seasonMods, silvicultureState, zonePro
       `Today's release by ${describeBrushMethod(choice.value)}: ${ha} ha at $${rate}/ha, ${formatMoney(invoice)} against ${formatMoney(budget)} left. Send the crews?`,
       [
         {
+          presentation: 'confirm',
           label: `Send the crews (${formatMoney(invoice)})`,
           description: invoice > budget
             ? 'More than the program has left: the invoice goes unpaid and the program is cancelled.'
@@ -1656,6 +1734,12 @@ async function handleBrushTreatment(game, seasonMods, silvicultureState, zonePro
     const done = opening.treated >= opening.ha;
     return `${opening.id} (${opening.year}): ${Math.round(ha)} ha today, ${done ? `all ${Math.round(opening.ha)} ha treated` : `${Math.round(opening.treated)} of ${Math.round(opening.ha)} ha treated`}`;
   }).join(' and ');
+  // Notification lines below include referral and access consequences.
+  // Keep them after the receipt even when the full work log is folded.
+  ui.writeSummary?.(`${Math.round(hectares)} ha treated`, [
+    `${contractor.name} · ${describeBrushMethod(method)}`,
+    `${formatMoney(invoice)} invoiced at $${rate} per hectare.`,
+  ]);
   const yearsText = [...new Set(treated.map((entry) => entry.opening.year))].sort().join('/');
   if (method === 'manual') {
     ui.write(`Treated ${Math.round(hectares)} ha of ${yearsText} openings by manual release - ${formatReleaseTargets(standard)} cut below the seedling leaders.`);
@@ -1680,7 +1764,7 @@ async function handleBrushTreatment(game, seasonMods, silvicultureState, zonePro
   } else {
     ui.write(`Sheep grazing on ${Math.round(hectares)} ha of ${yearsText} openings - the herder camps on the landing, the dogs keep the flock off the seedlings.`);
   }
-  ui.write(`Release treatment: ${openingsText}. ${contractor.name}: $${rate}/ha - invoice $${invoice.toLocaleString()}.`);
+  ui.write(`Release treatment: ${openingsText}. ${contractor.name}: $${rate}/ha - invoice $${invoice.toLocaleString()}.`, 'report-detail');
   const releasedFg = treated.map((entry) => entry.opening).filter((opening) => opening.fgId && opening.treated >= opening.ha);
   for (const opening of releasedFg) {
     const fg = (program.freeGrowing || []).find((candidate) => candidate.id === opening.fgId);
@@ -1762,6 +1846,12 @@ async function handleFreeGrowingSurvey(game, seasonMods, silvicultureState, zone
   ui.writeHeader('FREE-GROWING SURVEY');
   ui.write(`${opening.id} (${opening.year}, ${opening.ha} ha, ${program.becCode}) surveyed by ${contractor ? `${contractor.name} (accredited)` : 'your accredited surveyor'}${surveyCost ? ` - day rate $${surveyCost.toLocaleString()}` : ''}.`);
   ui.write(`Well-spaced: ${wellSpaced.toLocaleString()} sph (MSS ${standard.mss}) - ${stocked ? 'stocked' : 'NOT STOCKED'}. Free-growing: ${plotPct}% of plots - ${pass ? 'PASS' : 'FAIL'}${pass ? '' : `: ${describeFailure(opening, standard, stocked, plotPct)}`}.`);
+
+  ui.writeSummary?.(`${opening.id} · Survey ${pass ? 'passed' : 'failed'}`, [
+    `${plotPct}% of plots are free-growing. ${wellSpaced.toLocaleString()} well-spaced stems per hectare.`,
+    pass ? '' : describeFailure(opening, standard, stocked, plotPct),
+    surveyCost ? `${formatMoney(surveyCost)} invoiced by ${contractor.name}.` : 'Surveyed by your crew.',
+  ].filter(Boolean));
 
   if (pass) {
     opening.surveyed = true;

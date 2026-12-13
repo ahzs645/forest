@@ -135,6 +135,30 @@ test('campaign plays all four seasons through the year-end review', async ({ pag
   expect(verifiedDestinations.size, 'the campaign must exercise destination-bound travel').toBeGreaterThan(0);
   expect([...reviews], 'every deployment should reach its season review').toEqual(['SPRING', 'SUMMER', 'FALL', 'WINTER']);
   expect(sawYearEnd, 'year-end review never rendered').toBeTruthy();
+  const review = await page.evaluate(() => JSON.parse(localStorage.getItem('bcft.campaign.v1')));
+  expect(review.recorded).toBe(true);
+  expect(review.district.earned).toBeGreaterThan(0);
   await page.locator('#choices button').filter({ hasText: 'Return to the district office' }).click();
   await expect(page.locator('#campaign-btn')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('bcft.campaign.v1'))).toBeNull();
+
+  // Replay the actual review checkpoint to exercise its other exit.
+  await page.evaluate(r => localStorage.setItem('bcft.campaign.v1', JSON.stringify(r)), review);
+  await page.reload();
+  await page.click('#campaign-btn');
+  const options = page.locator('#choices button');
+  await options.filter({ hasText: 'Resume the year' }).click();
+  await options.filter({ hasText: 'Continue to Year 2' }).click();
+  await options.filter({ hasText: 'Run it careful' }).click();
+  await expect(options.filter({ hasText: 'Move out' })).toBeVisible();
+  const spring = await page.evaluate(() => JSON.parse(localStorage.getItem('bcft.campaign.v1')));
+  expect(spring.year).toBe(2);
+  expect(spring.seasonLog).toHaveLength(0);
+  expect(spring.activeJourney.district.stars).toBe(review.district.stars);
+  expect(spring.activeJourney.district.grove).toBe(review.district.grove);
+  expect(spring.activeJourney.district.target).toBe(Math.min(4, review.grade.delivered + 1));
+  await options.filter({ hasText: 'Move out' }).click();
+  await page.locator('.trail-map').click();
+  await expect(page.locator('#modal-title')).toContainText('Year 2');
+  expect(runtimeErrors).toEqual([]);
 });

@@ -5,6 +5,7 @@
  * This is the slim orchestrator that delegates to mode-specific runners.
  */
 
+import { startDistrictDay } from '../journey/district.js';
 import { TerminalUI } from '../ui.js';
 import { FORESTER_ROLES, OPERATING_AREAS } from '../data/index.js';
 import { generateCrew, getCrewDisplayInfo } from '../crew.js';
@@ -660,6 +661,7 @@ export class ForestryTrailGame {
   async _mainLoop() {
     while (!this.gameOver && !this.victory) {
       try {
+        startDistrictDay(this.journey);
         this.ui.updateAllStatus(this.journey);
         // A save from before day seeds existed gets one now; a seeded day
         // keeps its dice (js/events/dayRng.js).

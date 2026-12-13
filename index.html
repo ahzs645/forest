@@ -259,6 +259,13 @@
 
       <!-- Main game screen -->
       <main class="game-screen">
+        <header id="play-top" hidden>
+          <span class="pixel-badge" aria-hidden="true"></span><strong class="play-day"></strong>
+          <span class="play-season"><span aria-hidden="true"></span><span></span></span>
+          <button type="button" aria-label="Game menu" aria-haspopup="dialog">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+          </button>
+        </header>
         <!-- Classic mode: Header with title and actions -->
         <header class="header classic-only">
           <h1 class="header-title"><span class="pixel-badge" aria-hidden="true"></span><span class="header-title-text">BC FORESTRY TRAIL</span></h1>
@@ -337,6 +344,7 @@
         <!-- Terminal window (modern mode has window chrome) -->
         <div id="terminal-window" class="terminal-window">
           <div id="terminal" class="terminal" role="log" tabindex="0" aria-label="Field log" aria-live="polite"></div>
+          <section id="day-summary" aria-live="polite" hidden></section>
         </div>
 
         <!-- Compact mission strip (mobile only; desktop shows the dashboard) -->
@@ -365,6 +373,7 @@
             <button id="submit-btn" class="submit-btn" type="button">Continue →</button>
           </div>
         </div>
+        <button type="button" id="play-stats" hidden aria-controls="side-panel" title="View status"></button>
       </main>
 
       <!-- Side panel for detailed status -->

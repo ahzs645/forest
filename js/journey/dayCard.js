@@ -155,6 +155,8 @@ export async function presentDayCard(ui, card = {}) {
     const choices = options.map((option) => ({
       label: `${option.label}${formatRiskTag(option.tag)}`,
       description: option.description || '',
+      ...(option.disabledHint ? { disabledHint: option.disabledHint } : {}),
+      ...(option.preview ? { preview: option.preview } : {}),
       value: option.value,
       ...(option.disabled ? { disabled: true } : {}),
     }));
@@ -166,7 +168,10 @@ export async function presentDayCard(ui, card = {}) {
       });
     }
 
-    const picked = await ui.promptChoice(card.prompt || 'What do you do?', choices);
+    // Only routine work has a short mobile briefing. Authored events,
+    // outcomes and expanded context keep their full story on screen.
+    const work = !!card.work && !showContext && !card.outcome?.length;
+    const picked = await ui.promptChoice(card.prompt || 'What do you do?', choices, { work });
     // The anchor holds the card in view only while it is being decided; the
     // outcome that follows scrolls in as usual.
     ui.releaseScrollAnchor?.();

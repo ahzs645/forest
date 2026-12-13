@@ -26,12 +26,32 @@ export const TerminalMixin = {
     const line = document.createElement('div');
     line.className = `term-line ${className}`.trim();
     line.textContent = text;
-    this.terminal.appendChild(line);
+    const report = line.classList.contains('district-reward') && this.terminal.querySelector('.play-report');
+    if (report) report.after(line);
+    else this.terminal.appendChild(line);
     // A line written as an anchor (a shortcut card's frame) holds the view
     // at the top of the card until the decision is made.
     if (/\bterm-anchor\b/.test(className)) this._scrollAnchor = line;
     this._capLines();
     this._scrollToBottom();
+  },
+
+  // A short receipt replaces only the preceding work log on phones. The
+  // menu retains the full lines, and any subsequent warnings stay in view.
+  writeSummary(title, lines) {
+    if (!this.mobile?.phone.matches || this.gridView?.enabled) return;
+    const summary = document.createElement('section');
+    summary.className = 'play-report';
+    const heading = document.createElement('h2');
+    heading.textContent = title;
+    summary.append(heading);
+    for (const text of lines) {
+      const p = document.createElement('p');
+      p.textContent = text;
+      summary.append(p);
+    }
+    this.terminal.append(summary);
+    this._scrollAnchor = summary;
   },
 
   /** Let the log follow new lines to the bottom again. */
@@ -146,7 +166,7 @@ export const TerminalMixin = {
     // campaign layer stays visible inside deployments, whose day headers
     // clear the screen every render.
     if (this.campaignBanner) {
-      this.write(this.campaignBanner, 'term-dim');
+      this.write(this.campaignBanner, 'term-dim campaign-banner');
     }
   },
 

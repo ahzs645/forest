@@ -9,7 +9,7 @@ async function start(page, role = 'Recon Crew Lead') {
   await page.click('#role-continue-btn'); await page.locator('.area-item').first().click();
   await page.click('#area-continue-btn');
   await page.locator('#choices button').filter({ hasText: 'Journeyman' }).click();
-  await expect(page.locator('.trail-view')).toBeVisible();
+  await expect(page.locator('.trail-view')).toHaveAttribute('data-scene', /.+/);
 }
 
 for (const [name, scene] of [['Recon Crew Lead', 'recon'], ['Silviculture Supervisor', 'silviculture'],
@@ -66,20 +66,27 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }
     test.use({ viewport, isMobile: true, hasTouch: true });
     test('picture and controls leave decisions reachable', async ({ page }, info) => {
       await start(page);
-      if (viewport.height < 600) {
-        await expect(page.locator('.trail-picture')).toBeHidden();
-        await page.locator('.trail-toggle').tap();
-      }
+      const scenery = async (name) => {
+        await page.locator('#play-top button').tap();
+        const control = page.locator('.play-menu').getByRole('button', { name });
+        expect((await control.boundingBox()).height).toBeGreaterThanOrEqual(44);
+        await control.tap();
+      };
       await expect(page.locator('.trail-picture')).toBeVisible();
       expect(await page.locator('.trail-picture canvas').evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThan(60);
-      for (const selector of ['.trail-toggle', '.trail-motion']) {
+      for (const selector of ['#play-top button', '.trail-motion']) {
         expect(await page.locator(selector).evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
       }
-      expect(await page.locator('#terminal').evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThan(30);
+      expect(await page.locator('#day-summary').evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThan(30);
       expect(await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: info.outputPath('phone.png') });
-      await page.locator('.trail-toggle').tap();
+      await scenery('Hide scenery');
+      await expect(page.locator('.trail-view')).toBeHidden();
+      await scenery('Show scenery');
+      await expect(page.locator('.trail-picture')).toBeVisible();
       await page.locator('#choices button').first().tap();
+      await expect(page.locator('#modal .action-preview')).toBeVisible();
+      await page.locator('#modal-actions .primary').tap();
       await expect(page.locator('#choices button').first()).toBeVisible();
     });
   });

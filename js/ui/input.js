@@ -55,7 +55,8 @@ export const InputMixin = {
    * @param {Object[]} options - Array of { label, value, hint }
    * @returns {Promise<Object>} Selected option
    */
-  async promptChoice(prompt, options) {
+  async promptChoice(prompt, options, { work = false } = {}) {
+    if (this.mobile) this.mobile.work = work;
     this.write(prompt);
     this._hideInput();
     this._setDecisionTitle(prompt, options);
@@ -146,7 +147,9 @@ export const InputMixin = {
       ? 'choices choices--modern'
       : 'choices choices--classic';
 
-    options.forEach((option, index) => {
+    const visible = this.mobile?.prepare(options) || options;
+    const compact = this.mobile?.active && options.length > 1;
+    visible.forEach((option, index) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = isModern ? 'decision-card' : 'choice-btn';
@@ -174,7 +177,12 @@ export const InputMixin = {
         container.appendChild(portrait);
       }
 
-      if (option.presentation === 'continue' && options.length === 1) {
+      if (this.mobile?.active && !compact && option.shortLabel) {
+        btn.textContent = option.shortLabel;
+        btn.classList.add('play-continue');
+      } else if (compact) {
+        this.mobile.renderChoice(btn, option, labelText, tag);
+      } else if (option.presentation === 'continue' && options.length === 1) {
         btn.classList.add('choice-continue');
         const label = document.createElement('span');
         label.className = isModern ? 'card-label' : 'choice-label';
@@ -261,8 +269,7 @@ export const InputMixin = {
         btn.classList.add('is-disabled');
       }
 
-      btn.addEventListener('click', () => {
-        if (option.disabled) return;
+      const commit = () => {
         // Save handler before hiding choices (which clears it)
         const handler = this._choiceHandler;
         this.write(`> ${option.label}`, 'term-dim');
@@ -270,9 +277,12 @@ export const InputMixin = {
         this.playRadioAction?.(option.label);
         this.trailView?.playAction(option.label);
         this._hideChoices();
-        if (handler) {
-          handler(option);
-        }
+        if (handler) handler(option);
+      };
+      btn.addEventListener('click', () => {
+        if (option.disabled) return;
+        if (compact) this.mobile.choose(option, commit);
+        else commit();
       });
 
       this.choices.appendChild(btn);
@@ -307,7 +317,14 @@ export const InputMixin = {
 
     // Focus first button
     const firstBtn = this.choices.querySelector('.choice-btn:not(:disabled), .decision-card:not(:disabled)');
-    if (firstBtn) firstBtn.focus();
+    if (firstBtn && !this.isModalOpen?.()) {
+      if (this.mobile?.active) {
+        firstBtn.focus({ preventScroll: true });
+        this.choices.scrollTop = 0;
+      } else {
+        firstBtn.focus();
+      }
+    }
 
     this._watchChoiceOverflow();
   },
@@ -350,6 +367,7 @@ export const InputMixin = {
    * @private
    */
   _hideChoices() {
+    this.mobile?.reset();
     if (this.choices) {
       this.choices.innerHTML = '';
       this.choices.closest('.action-area')?.classList.remove('has-more-choices');

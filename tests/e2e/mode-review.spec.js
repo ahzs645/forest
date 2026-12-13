@@ -201,7 +201,7 @@ for (const mode of ['classic', 'modern', 'grid']) {
     await startExpedition(page, roles[0], 4242);
     const options = page.locator('#choices button');
     const initial = await options.allTextContents();
-    if (mode === 'modern') await page.click('#modern-status-btn');
+    if (mode === 'modern') await page.click('#play-stats');
     else await page.keyboard.press('s');
     await expect(page.locator('#panel-content')).toBeFocused();
     if (mode !== 'grid') await expect(page.locator('#side-panel')).toBeInViewport();
@@ -212,6 +212,10 @@ for (const mode of ['classic', 'modern', 'grid']) {
     await expect(page.locator('#side-panel')).not.toHaveClass(/open/);
     await expect(page.locator('#modal')).toBeHidden();
     await page.keyboard.press('1');
+    if (mode !== 'grid') {
+      await expect(page.locator('#modal .action-preview')).toBeVisible();
+      await page.click('#modal-actions .primary');
+    }
     await expect(options).not.toHaveText(initial);
   });
 }
@@ -226,10 +230,10 @@ test('modern strategy opens on the briefing instead of stale expedition stats', 
   await page.locator('#choices button').first().click();
   await expect(page.locator('#modern-stats-row')).toBeHidden();
   await expect(page.locator('#terminal .term-header')).toBeInViewport();
-  await page.click('#modern-status-btn');
+  await page.click('#play-stats');
   await expect(page.locator('#mission-panel')).toContainText('Compliance');
   await page.click('#close-panel');
-  await expect(page.locator('#modern-status-btn')).toBeFocused();
+  await expect(page.locator('#play-stats')).toBeFocused();
 });
 
 test('Crisis keyboard controls respect focus and leave the underlying decision alone', async ({ page }) => {

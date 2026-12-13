@@ -3,6 +3,7 @@
  * Field-based reconnaissance operations with crew mechanics
  */
 
+import { finishDistrictDay } from '../journey/district.js';
 import {
   applyRandomInjury,
   crewHasRole,
@@ -924,6 +925,7 @@ async function runFieldDay(game) {
     }
 
     let actionId = await presentDayCard(ui, {
+      work: true,
       dayHeader: buildReconDayHeader(journey),
       statusLine: buildReconStatusLine(journey),
       label: 'QUIET SHIFT',
@@ -1142,6 +1144,7 @@ async function runFieldDay(game) {
   // day closes.
   await maybeMarkIncidents(game);
 
+  finishDistrictDay(journey, ui);
   ui.updateAllStatus(journey);
 
   // Keep the completed shift's day, weather, and location together on

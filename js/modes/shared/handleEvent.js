@@ -130,6 +130,7 @@ export async function handleEvent(game, event, frame = {}) {
   // the very consequence that makes this decision meaningful.
   await ui.promptChoice('', [{
     label: 'Acknowledge outcome and continue',
+    shortLabel: 'Continue',
     description: journey.journeyType === 'manager'
       ? 'Back to the month'
       : (spendsDay || event.heldInCamp)

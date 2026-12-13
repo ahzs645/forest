@@ -56,6 +56,13 @@ async function layout(page, label, choices = false) {
   await page.locator('#choices').evaluate((list) => { list.scrollTop = 0; });
 }
 
+async function takeFirstAction(page) {
+  await page.locator('#choices button').first().tap();
+  if (await page.locator('#modal .action-preview').isVisible()) {
+    await page.locator('#modal-actions .primary').tap();
+  }
+}
+
 async function startRole(page, index) {
   await page.goto('/');
   await page.waitForLoadState('networkidle');
@@ -83,11 +90,11 @@ for (const viewport of viewports) {
         // Exercise more than the static first-day layout, including result
         // acknowledgements and the next day/event menu.
         for (let action = 0; action < 6; action += 1) {
-          await page.locator('#choices button').first().tap();
+          await takeFirstAction(page);
           await expect(page.locator('#choices button').first()).toBeVisible();
           await layout(page, `${role} action ${action + 1}`, true);
         }
-        await page.locator('#status-btn').tap();
+        await page.locator('#play-stats').tap();
         await expect(page.locator('#side-panel')).toBeInViewport();
         await layout(page, `${role} status`);
         await page.screenshot({ path: testInfo.outputPath('status.png') });
@@ -105,18 +112,18 @@ for (const viewport of viewports) {
     test('campaign setup and field decisions remain touch reachable', async ({ page }, testInfo) => {
       await seed(page);
       await page.goto('/');
-  await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('networkidle');
       await layout(page, 'landing');
       await page.locator('#campaign-btn').tap();
       await layout(page, 'campaign area', true);
-      await page.locator('#choices button').first().tap();
+      await takeFirstAction(page);
       await page.locator('#choices button').filter({ hasText: 'Journeyman' }).tap();
       await page.locator('#text-input').fill('Mobile Review Crew');
       await page.locator('#submit-btn').tap();
       await expect(page.locator('#choices button').first()).toBeVisible();
       for (let action = 0; action < 6; action += 1) {
         await layout(page, `campaign action ${action + 1}`, true);
-        await page.locator('#choices button').first().tap();
+        await takeFirstAction(page);
         await expect(page.locator('#choices button').first()).toBeVisible();
       }
       await page.screenshot({ path: testInfo.outputPath('campaign.png') });
@@ -171,7 +178,7 @@ for (const viewport of viewports) {
         await expect(page.locator('#choices button').first()).toBeVisible();
         await layout(page, `strategy step ${step + 1}`, true);
         if ((await page.locator('#choices button').count()) > 1) decisions += 1;
-        await page.locator('#choices button').first().tap();
+        await takeFirstAction(page);
       }
       await page.screenshot({ path: testInfo.outputPath('seasonal-strategy.png') });
       expect(decisions).toBeGreaterThan(3);

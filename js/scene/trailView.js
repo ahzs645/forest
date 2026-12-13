@@ -3,6 +3,7 @@
  * Soothing Car, rain splashes and lantern flicker. Original game sprites;
  * no React runtime or gallery state. Rendering never advances the simulation.
  */
+import { plantingFraction } from '../journey/districtMap.js';
 import { hash } from './textmode/grid.js';
 
 const ROLES = { recon: 'On the trail', field: 'On the trail', silviculture: 'Regeneration crew',
@@ -19,10 +20,17 @@ export function trailState(journey, progress = 0) {
   const weather = `${journey.weather?.id || ''} ${journey.weather?.name || ''}`.toLowerCase();
   const season = journey.season?.currentSeason || journey.season?.name || '';
   const place = block?.name || journey.area?.name || journey.operatingArea?.name || journey.zone?.name || ROLES[role] || 'District';
-  const planted = clamp((journey.planting?.blocksPlanted || 0) / Math.max(1, journey.planting?.blocksToPlant || 1), 0, 1);
+  const planted = plantingFraction(journey);
   return {
     role, title: ROLES[role] || 'On the trail', place, next: next?.name || null,
     day: journey.day || 1, progress: clamp(progress, 0, 100), planted,
+    checked: journey.program?.blocks?.filter(b => b.status === 'inspected').length || 0,
+    filled: journey.planting?.fillComplete || 0,
+    released: clamp(journey.brushing?.hectaresComplete / journey.brushing?.hectaresTarget, 0, 1),
+    surveyed: journey.surveys?.freeGrowingComplete || 0,
+    regrowth: journey.district?.grove || 0,
+    habitat: journey.district?.restored || 0,
+    visits: journey.currentBlockIndex || 0,
     distance: clamp(journey.distanceTraveled, 0, Number.MAX_SAFE_INTEGER),
     weather, weatherLabel: journey.weather?.name || 'Clear skies', season,
     obstruction: obstruction?.kind || null,
